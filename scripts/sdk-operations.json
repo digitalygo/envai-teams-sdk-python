@@ -7,6 +7,7 @@
   "classifyChoice",
   "startIndependentJob",
   "sendChatMessage",
+  "recoverChatDictionary",
   "streamChatEvents",
   "cancelChatTurn",
   "steerChatTurn",

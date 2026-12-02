@@ -1,12 +1,12 @@
 # Python API reference
 
-[README](../README.md) · [Reviewed 92-operation subset](api-inventory.md) · [Streaming](streaming.md) · [Client tools](client-tools.md)
+[README](../README.md) · [Reviewed 93-operation subset](api-inventory.md) · [Streaming](streaming.md) · [Client tools](client-tools.md)
 
 ## Services and primitives
 
 `EnvaiClient` and `AsyncEnvaiClient` expose the same operation names. Await async methods. Service groups are `workspaces`, `tools`, `chats`, `chat_crons`, `project_skills`, `project_reports`, `completions`, `files`, `agents`, `teams`, `models`, `api_keys`, `images`, and `capabilities`. The three project groups are new in this unreleased source; the `1.0.0a6` baseline does not have them.
 
-Every reviewed contract operation (the 92-operation subset supported by this SDK; not the full 147 server operations) also has a snake_case primitive directly on the client: `sendChatMessage` becomes `send_chat_message`. Inspect [generated signatures](../src/envai/_generated.py) for exact positional/keyword arguments and return annotations. [The inventory](api-inventory.md) lists HTTP paths and operation IDs; paths are relative to `/api/v1` except origin-level JWKS.
+Every reviewed contract operation (the 93-operation subset supported by this SDK; not the full 148 server operations) also has a snake_case primitive directly on the client: `sendChatMessage` becomes `send_chat_message`. Inspect [generated signatures](../src/envai/_generated.py) for exact positional/keyword arguments and return annotations. [The inventory](api-inventory.md) lists HTTP paths and operation IDs; paths are relative to `/api/v1` except origin-level JWKS.
 
 Use generated request types from `envai.models`, or supported JSON dictionaries where a method accepts them. API field names stay snake_case. A missing optional field is omitted from JSON; explicit null is allowed only for nullable fields. Existing `ApiKey` model definitions (such as `ApiKeyCreate.expires_at` or `ApiKeyCreatedData.token`) document the historical or session-bound schema; API key creation is unsupported in this bearer client and blocked locally by stubs. Never log plaintext keys or tokens.
 
@@ -24,7 +24,7 @@ Multipart inputs use HTTPX-style file tuples. Opening local files is an applicat
 
 ## Project resources
 
-New in this unreleased source (backend contract `cc1ca7f7384bc7dd86f277d026e9c4f88386491b`). Every method below exists on both `EnvaiClient` and `AsyncEnvaiClient` with identical names; async methods are awaited. Bodies accept the typed model or a dictionary. Omitted optional body fields are not sent; explicit `None` is sent only for nullable fields.
+New in this unreleased source (backend contract `6b5c4f776d67b10b819a60c6295c6b5889017afb`). Every method below exists on both `EnvaiClient` and `AsyncEnvaiClient` with identical names; async methods are awaited. Bodies accept the typed model or a dictionary. Omitted optional body fields are not sent; explicit `None` is sent only for nullable fields.
 
 | Group | Methods | Result |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ Four server effects are already typed and are not new in this source: `chat.titl
 
 ## Wiki and contract selection
 
-See [Wiki V1](wiki.md) for typed upload-first sources, conversion diagnostics, runs, catalog GETs, exact-byte webhooks and durable application outbox. See [contract3 migration](migration-contract3.md) before upgrading. Both sync and async expose the reviewed 92-operation subset (89 callable operations plus 3 unsupported API-key stubs), including explicit legacy read helpers.
+See [Wiki V1](wiki.md) for typed upload-first sources, conversion diagnostics, runs, catalog GETs, exact-byte webhooks and durable application outbox. See [contract3 migration](migration-contract3.md) before upgrading. Both sync and async expose the reviewed 93-operation subset (90 callable operations plus 3 unsupported API-key stubs), including explicit legacy read helpers.
 
 ## API key administration
 
@@ -123,4 +123,35 @@ Workspaces, chats, agents and teams now expose immutable `project_id` ownership 
 
 Tool registrations are project-wide, not user-wide. Use `create_project_tool`, `list_project_tools`, etc., or `client.tools`. Deprecated UserTool names forward to the same project-scoped operations and do not preserve user-wide visibility. A project key determines the project; an optional project header must match the authenticated project.
 
-The exact server snapshot (backend commit `cc1ca7f7384bc7dd86f277d026e9c4f88386491b`) contains 147 operations. This SDK generates only the reviewed 92-operation allowlist in `scripts/sdk-operations.json`: 89 callable operations plus 3 API-key administration stubs that fail locally. Human-session, internal, financial and billing administration methods are not generated. This is not full parity with all 147 server operations.
+The exact server snapshot (backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb`) contains 148 operations. This SDK generates only the reviewed 93-operation allowlist in `scripts/sdk-operations.json`: 90 callable operations plus 3 API-key administration stubs that fail locally. Human-session, internal, financial and billing administration methods are not generated. This is not full parity with all 148 server operations.
+
+### Optional PII anonymization
+
+The current source supports PII with a compatible ATP v3 gateway that positively
+advertises `pii_anonymization`. Set `anonymize=True` per message (default off) on
+`chats.send_message` via its request body, or use the keyword on
+`chats.send_and_stream` and `chats.send_and_wait`. An accepted protected send
+must return HTTP 202 and `anonymize: true`, otherwise the client reports a
+compatibility failure and never resends unprotected. Native original file
+attachments cannot be combined with a protected send. The optional
+`dictionary` seed is a mapping of canonical placeholders to strings; a
+nonempty seed requires `anonymize=True`.
+
+`chats.recover_dictionary(chat_id)` reads the persisted dictionary;
+`chats.recover_dictionary(chat_id, turn_id=turn_id)` reads the scoped turn
+delta. The SDK requires a no-store response for the requested chat and, where
+applicable, turn. Results are sensitive: do not log, persist, or reveal
+dictionary values without application authorization. The ATP event classes
+include typed anonymization start/finish and dictionary delta events, and
+terminal events carry optional protection status and dictionary metadata.
+No helper automatically deanonymizes or presents the payload.
+
+`ClientToolRunner(require_scoped_signatures=True, ...)` and the async variant
+verify the foreground proof against the runner's exact chat and turn. This
+mode requires the gateway feature `client_tool_scope_signature_v1` and does
+not fall back to the legacy signature. Leave it off for legacy applications;
+it cannot be enabled on background runners.
+
+These checks do not protect traffic routed to an older gateway after capability
+discovery. Upgrade the full fleet before using the protected path with real
+data. The SDK does not deploy or configure the anonymization service.

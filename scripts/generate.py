@@ -114,9 +114,9 @@ def annotation(schema, name):
                         ann = f"Union[{ann}, None]"
                     if field(key) != key:
                         args.append("alias=" + repr(key))
-                    if name == "ChatMessageRequest" and key == "model":
+                    if name == "ChatMessageRequest" and key in ("model", "anonymize"):
                         args.append("strict=True")
-                    if key in ("token", "signature", "output", "args", "content", "prompt"):
+                    if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta"):
                         args.append("repr=False")
                     default = (" = Field(" + ", ".join(args) + ")") if args else ""
                     lines.append(f"    {field(key)}: {ann}{default}")
@@ -284,6 +284,7 @@ GROUPS = {
         "update": "updateChat",
         "delete": "deleteChat",
         "send_message": "sendChatMessage",
+        "recover_dictionary": "recoverChatDictionary",
         "cancel": "cancelChatTurn",
         "steer": "steerChatTurn",
         "submit_tool_output": "resolveChatTool",

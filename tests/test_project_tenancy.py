@@ -106,7 +106,7 @@ def test_only_reviewed_operations_have_client_methods():
     allowed = set(json.loads((Path(__file__).parents[1] / "scripts/sdk-operations.json").read_text()))
     source = {op["operationId"] for item in OPENAPI["paths"].values()
               for op in item.values() if isinstance(op, dict) and "operationId" in op}
-    assert set(OPERATIONS) == allowed and len(source) == 147 and len(allowed) == 92
+    assert set(OPERATIONS) == allowed and len(source) == 148 and len(allowed) == 93
     reviewed_additions = {
         "deleteWorkspace", "updateChat", "deleteChat", "listChatCrons",
         "getChatCron", "updateChatCron", "deleteChatCron", "listProjectSkills",

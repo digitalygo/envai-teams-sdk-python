@@ -21,6 +21,9 @@ from ._schema import (
 from .errors import ProtocolError
 
 TERMINAL_TYPES = frozenset(("turn.completed", "turn.cancelled", "turn.failed"))
+PII_EVENT_TYPES = frozenset((
+    "turn.anonymization.started", "turn.anonymization.finished", "turn.dictionary.delta"
+))
 PAYLOAD_TYPES = {
     key: getattr(models, "ATP" + "".join(x.title() for x in key.split(".")))
     for key in EVENTS["$defs"]
@@ -51,10 +54,24 @@ class UnknownEvent(Event):
     """Valid future envelope with the original unknown data unchanged."""
 
 
+def _is_pii_event(value: dict[str, Any]) -> bool:
+    event_type, data = value.get("type"), value.get("data")
+    return isinstance(event_type, str) and (
+        event_type in PII_EVENT_TYPES
+        or (
+            event_type in TERMINAL_TYPES and isinstance(data, dict)
+            and any(key in data for key in ("anonymize", "dictionary_delta", "dictionary_revision"))
+        )
+    )
+
+
 def parse_event(raw: str | bytes | dict[str, Any], *, contract_version: int = 3) -> Event:
-    original = raw
+    original: str | bytes | dict[str, Any] | None = raw
     try:
         value = strict_json(raw) if isinstance(raw, (str, bytes)) else raw
+        privacy_payload = isinstance(value, dict) and _is_pii_event(value)
+        if privacy_payload:
+            original = None
         finite_json_numbers(value)
         if (
             type(contract_version) is not int
@@ -64,6 +81,11 @@ def parse_event(raw: str | bytes | dict[str, Any], *, contract_version: int = 3)
             or value["v"] not in ((2, 3) if contract_version == 3 else (2,))
         ):
             raise ProtocolError("Unsupported or missing ATP protocol version", raw=original)
+        data = value.get("data")
+        if privacy_payload:
+            if (value["v"] != 3 or not isinstance(data, dict) or not value.get("turn_id")
+                or data.get("turn_id") != value["turn_id"]):
+                raise ProtocolError("PII event is not bound to an ATP v3 turn")
         validator = LEGACY_EVENT_VALIDATOR if value["v"] == 2 else EVENT_VALIDATOR
         error = next(validator.iter_errors(value), None)
         if error:
@@ -90,6 +112,8 @@ def parse_event(raw: str | bytes | dict[str, Any], *, contract_version: int = 3)
     except ProtocolError:
         raise
     except (ValueError, UnicodeError, KeyError, TypeError) as exc:
+        if original is None:
+            raise ProtocolError("Malformed PII event") from None
         raise ProtocolError("Malformed ATP JSON", raw=original) from exc
 
 

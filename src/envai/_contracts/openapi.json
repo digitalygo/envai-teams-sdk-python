@@ -1086,6 +1086,91 @@
         }
       }
     },
+    "/atp/v3/chats/{chat_id}/dictionary": {
+      "get": {
+        "operationId": "recoverChatDictionary",
+        "summary": "Recover the current or turn dictionary",
+        "description": "Returns the current chat dictionary scoped to the authenticated caller's project, or the delta committed for a specific turn when `turn_id` is supplied. Responses are never cached. Unknown or foreign-project chats and turns are indistinguishable.\n",
+        "tags": [
+          "Chat execution"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ChatId"
+          },
+          {
+            "$ref": "#/components/parameters/ContractVersion"
+          },
+          {
+            "name": "turn_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+            },
+            "description": "Return the persisted mapping delta for this turn instead of the current full dictionary."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recovered chat dictionary or turn delta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryRecoveryResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "X-Envai-Contract-Version": {
+                "schema": {
+                  "type": "string",
+                  "const": "3"
+                }
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string",
+                  "example": "X-Envai-Contract-Version"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnsupportedContractVersion"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthenticatedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "426": {
+            "$ref": "#/components/responses/ContractUpgradeRequired"
+          },
+          "503": {
+            "description": "Dictionary state is missing, expired, corrupt, or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/atp/v3/chats/{chat_id}/events": {
       "get": {
         "operationId": "streamChatEvents",
@@ -15431,7 +15516,7 @@
       },
       "ChatMessageRequest": {
         "type": "object",
-        "description": "User text and IDs of ready native original attachments from this chat. Requires chat_attachments capability and Idempotency-Key when IDs are supplied. Native originals are delivered to compatible models as private content parts; no conversion, OCR or transcription is requested and no file is silently omitted. Optional `model` is an exact catalog id and never a provider selector.",
+        "description": "User text and IDs of ready native original attachments from this chat, scoped by project. Requires chat_attachments capability and Idempotency-Key when IDs are supplied. When anonymize is absent or false, native originals are delivered to compatible models as private content parts; no conversion, OCR or transcription is requested and no file is silently omitted. When anonymize is true, protected native original attachments are rejected rather than passed through. Optional anonymize is a strict boolean defaulting to false. The protected route accepts up to 8 MiB; the legacy body limit remains unchanged when anonymize is absent or false. Optional `model` is an exact catalog id and never a provider selector.",
         "required": [
           "message"
         ],
@@ -15464,6 +15549,24 @@
             "type": "boolean",
             "default": false,
             "description": "Requires strict_model capability. True without model requires the explicitly configured root orchestrator model without resolver fallback and returns 422 strict_model_unavailable when missing, unavailable or unverifiable. An explicit model is exact with strict_model omitted, false or true, does not require the configured root and pins the root without fallback. Children keep their existing cascade. The effective flag participates in idempotency; omitted and false are equivalent, and a changed policy returns 409."
+          },
+          "anonymize": {
+            "type": "boolean",
+            "default": false,
+            "description": "Strict opt-in. Non-boolean values are rejected with 422 invalid_anonymize."
+          },
+          "dictionary": {
+            "type": "object",
+            "maxProperties": 10000,
+            "description": "Optional seed overlay of up to 10000 canonical placeholders, with values up to 4096 runes and an aggregate limit of 1048576 runes. Non-empty mappings require anonymize=true.",
+            "propertyNames": {
+              "pattern": "^\\[(AGE|AMOUNT|BUILDINGNUM|CATASTO|CF|CITY|CREDITCARDNUMBER|DATE|DOCID|EMAIL|FULLNAME|GENDER|IBAN|ID_DOC|IPADDR|ORG|PIVA|PROVINCE|STREET|TARGA|TELEPHONENUM|TIME|URL|ZIPCODE)_[1-9][0-9]{0,8}\\]$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
           }
         }
       },
@@ -15496,7 +15599,83 @@
             "items": {
               "type": "string"
             }
+          },
+          "anonymize": {
+            "type": "boolean",
+            "const": true,
+            "description": "Present and true when the accepted turn has privacy protection enabled."
           }
+        }
+      },
+      "DictionaryRecoveryResponse": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ChatDictionaryResponse"
+          },
+          {
+            "$ref": "#/components/schemas/TurnDictionaryResponse"
+          }
+        ]
+      },
+      "ChatDictionaryResponse": {
+        "type": "object",
+        "required": [
+          "chat_id",
+          "dictionary",
+          "dictionary_revision"
+        ],
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "pattern": "^cht_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+          },
+          "dictionary": {
+            "$ref": "#/components/schemas/PIIDictionary"
+          },
+          "dictionary_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "TurnDictionaryResponse": {
+        "type": "object",
+        "required": [
+          "chat_id",
+          "turn_id",
+          "dictionary_delta",
+          "dictionary_revision"
+        ],
+        "properties": {
+          "chat_id": {
+            "type": "string",
+            "pattern": "^cht_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+          },
+          "turn_id": {
+            "type": "string",
+            "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+          },
+          "dictionary_delta": {
+            "$ref": "#/components/schemas/PIIDictionary"
+          },
+          "dictionary_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "PIIDictionary": {
+        "type": "object",
+        "maxProperties": 10000,
+        "propertyNames": {
+          "pattern": "^\\[(AGE|AMOUNT|BUILDINGNUM|CATASTO|CF|CITY|CREDITCARDNUMBER|DATE|DOCID|EMAIL|FULLNAME|GENDER|IBAN|ID_DOC|IPADDR|ORG|PIVA|PROVINCE|STREET|TARGA|TELEPHONENUM|TIME|URL|ZIPCODE)_[1-9][0-9]{0,8}\\]$"
+        },
+        "additionalProperties": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
         }
       },
       "TurnAccepted": {
@@ -15658,6 +15837,30 @@
             "type": "string",
             "description": "Compacted context summary or assistant message content",
             "example": "Ecco l'analisi del traffico: 12k visitatori, +8% rispetto alla scorsa settimana."
+          },
+          "tool_calls": {
+            "type": "array",
+            "description": "Optional provider tool calls retained for assistant entries; omit from the compacted entry.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "arguments"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "arguments": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
           }
         }
       },
@@ -15753,6 +15956,9 @@
             },
             "example": [
               "ping",
+              "turn.anonymization.started",
+              "turn.anonymization.finished",
+              "turn.dictionary.delta",
               "turn.started",
               "chat.title.updated",
               "turn.completed",

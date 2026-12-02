@@ -78,6 +78,18 @@
         }
       }
     },
+    "Dictionary": {
+      "type": "object",
+      "maxProperties": 10000,
+      "propertyNames": {
+        "pattern": "^\\[(AGE|AMOUNT|BUILDINGNUM|CATASTO|CF|CITY|CREDITCARDNUMBER|DATE|DOCID|EMAIL|FULLNAME|GENDER|IBAN|ID_DOC|IPADDR|ORG|PIVA|PROVINCE|STREET|TARGA|TELEPHONENUM|TIME|URL|ZIPCODE)_[1-9][0-9]{0,8}\\]$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      }
+    },
     "Agent": {
       "type": "object",
       "description": "A running agent instance, not a definition. A team may run two instances of the same role in parallel, so `instance_id` is unique per running agent, `name` identifies the role and `parent_id` links the tree. The root orchestrator has `parent_id: null`.",
@@ -282,6 +294,17 @@
           "type": "string",
           "description": "Why the turn ended, for example `completed`."
         },
+        "anonymize": {
+          "type": "boolean",
+          "const": true
+        },
+        "dictionary_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dictionary_delta": {
+          "$ref": "#/$defs/Dictionary"
+        },
         "billing": {
           "$ref": "#/$defs/BillingState"
         },
@@ -310,6 +333,17 @@
         "reason": {
           "type": "string",
           "description": "Why the turn was cancelled, for example `user_cancelled`."
+        },
+        "anonymize": {
+          "type": "boolean",
+          "const": true
+        },
+        "dictionary_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dictionary_delta": {
+          "$ref": "#/$defs/Dictionary"
         },
         "usage": {
           "$ref": "#/$defs/Usage",
@@ -369,6 +403,17 @@
           "type": "string",
           "description": "Human-readable failure message."
         },
+        "anonymize": {
+          "type": "boolean",
+          "const": true
+        },
+        "dictionary_revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dictionary_delta": {
+          "$ref": "#/$defs/Dictionary"
+        },
         "usage": {
           "$ref": "#/$defs/Usage",
           "description": "Turn totals up to the failure."
@@ -398,6 +443,65 @@
         },
         "usage_cost": {
           "$ref": "#/$defs/UsageCost"
+        }
+      }
+    },
+    "turn.anonymization.started": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Pre-turn.started phase of an admitted anonymize:true turn entering initial anonymization. Not a success signal: emitted ahead of blocking analysis and before initial history or input anonymization, null agent, positive chat seq, bound envelope turn id.",
+      "required": [
+        "turn_id"
+      ],
+      "properties": {
+        "turn_id": {
+          "type": "string",
+          "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$"
+        }
+      }
+    },
+    "turn.anonymization.finished": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Outcome of the initial privacy preflight for an admitted anonymize:true turn, emitted once immediately after turn.started and the initial turn.dictionary.delta. Status is succeeded only after local validation, analyzer work, encrypted commits and preflight finish successfully; failed for setup, analyzer, storage or preparation errors; cancelled for user or parent cancellation during preflight. Snapshot at phase completion; later provider or tool failure or cancellation does not change it. Null agent, positive chat seq, bound envelope turn id.",
+      "required": [
+        "turn_id",
+        "status"
+      ],
+      "properties": {
+        "turn_id": {
+          "type": "string",
+          "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed",
+            "cancelled"
+          ]
+        }
+      }
+    },
+    "turn.dictionary.delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn_id",
+        "dictionary_delta",
+        "dictionary_revision"
+      ],
+      "properties": {
+        "turn_id": {
+          "type": "string",
+          "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+        },
+        "dictionary_delta": {
+          "$ref": "#/$defs/Dictionary"
+        },
+        "dictionary_revision": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -705,9 +809,34 @@
             "sig": {
               "type": "string",
               "description": "Unpadded base64url Ed25519 signature over the canonical payload `call_id + \"\\n\" + tool_name + \"\\n\" + canonical_json(args)` per RFC 8785."
+            },
+            "scoped": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "kid",
+                "sig"
+              ],
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "const": 1,
+                  "description": "Scoped proof version, always 1 for this binding scheme."
+                },
+                "kid": {
+                  "type": "string",
+                  "description": "Key id for the scoped proof, matching a public key in `/.well-known/jwks.json`. Resolved independently from the legacy kid so a key rotation between the two proofs is represented faithfully."
+                },
+                "sig": {
+                  "type": "string",
+                  "description": "Unpadded base64url Ed25519 signature over the scoped canonical payload: the line envai-teams:client-tool:scope:v1, then chat_id, turn_id, call_id, tool_name and canonical_json(args) per RFC 8785, each on its own line in that order."
+                }
+              },
+              "description": "Scoped chat and turn binding proof for foreground ATP v3 client tool requests. The preimage binds the envelope chat_id and turn_id with call_id, tool_name and the canonical args. Detached task events and legacy replayed events carry no scoped proof."
             }
           },
-          "description": "EdDSA signature covering the canonical request payload, so the client can verify the request originated from the execution plane before executing."
+          "description": "EdDSA signature covering the canonical request payload, so the client can verify the request originated from the execution plane before executing. The legacy alg, kid and sig triple does not bind chat_id or turn_id and is not evidence for scope binding. Foreground ATP v3 requests with the advertised capability add the scoped proof under signature.scoped."
         }
       }
     },
@@ -1072,6 +1201,9 @@
                   "turn.cancelled",
                   "turn.failed",
                   "turn.steered",
+                  "turn.dictionary.delta",
+                  "turn.anonymization.started",
+                  "turn.anonymization.finished",
                   "chat.title.updated",
                   "chat.cron.wakeup",
                   "agent.started",
@@ -1246,6 +1378,66 @@
                 },
                 "data": {
                   "$ref": "#/$defs/turn.steered"
+                },
+                "agent": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Envelope"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "turn.dictionary.delta"
+                },
+                "data": {
+                  "$ref": "#/$defs/turn.dictionary.delta"
+                },
+                "agent": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Envelope"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "turn.anonymization.started"
+                },
+                "data": {
+                  "$ref": "#/$defs/turn.anonymization.started"
+                },
+                "agent": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Envelope"
+            },
+            {
+              "properties": {
+                "type": {
+                  "const": "turn.anonymization.finished"
+                },
+                "data": {
+                  "$ref": "#/$defs/turn.anonymization.finished"
                 },
                 "agent": {
                   "type": "null"
@@ -1928,6 +2120,9 @@
                       "turn.cancelled",
                       "turn.failed",
                       "turn.steered",
+                      "turn.dictionary.delta",
+                      "turn.anonymization.started",
+                      "turn.anonymization.finished",
                       "chat.title.updated",
                       "agent.started",
                       "agent.plan",

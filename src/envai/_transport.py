@@ -275,6 +275,7 @@ class TransportBase:
         negotiated = self._negotiated(operation)
         if self.contract_version == 2 and (
             op["method"] != "GET"
+            or operation == "recoverChatDictionary"
             or "ChatAttachment" in operation
             or ("Wiki" in operation and operation != "getWikiWebhookJwks")
         ):
@@ -392,6 +393,19 @@ class TransportBase:
         if attachment_ids and not headers.get("Idempotency-Key"):
             raise ValueError("Attachment messages require Idempotency-Key")
         op["attachment_ids"] = attachment_ids
+        if operation == "sendChatMessage":
+            message_body = kwargs["json"]
+            protected = message_body.get("anonymize") is True
+            dictionary = message_body.get("dictionary", {})
+            if dictionary and not protected:
+                raise ValidationError("A dictionary seed requires anonymize=True")
+            if sum(len(value) for value in dictionary.values()) > 1_048_576:
+                raise ValidationError("The dictionary seed exceeds the total character limit")
+            if protected and attachment_ids:
+                raise ValidationError("Protected messages do not accept native original attachments")
+            op["protected_message"] = protected
+        if operation == "recoverChatDictionary":
+            op["requested_turn_id"] = query.get("turn_id")
         op["body"] = kwargs.get("json", {})
         op["native_tasks"] = self.native_tasks
         from .native_contract import validate_native_request
@@ -424,6 +438,8 @@ class TransportBase:
             required += ("strict_model",)
         if op.get("body", {}).get("notify_origin") is False:
             required += ("delegation_notify_origin",)
+        if op.get("protected_message") or operation == "recoverChatDictionary":
+            required += ("pii_anonymization",)
         for feature in required:
             if feature not in features:
                 raise CompatibilityError("Server does not advertise " + feature)
@@ -439,10 +455,36 @@ class TransportBase:
         if op.get("wiki_processing") == "original" and "wiki_original_sources" not in features:
             raise CompatibilityError("Server does not advertise wiki_original_sources")
 
+    @classmethod
+    def _requires_preflight(cls, operation: str, op: dict[str, Any]) -> bool:
+        return (op["method"] != "GET" and cls._negotiated(operation)) or operation in (
+            "getDetachedTask", "recoverChatDictionary"
+        )
+
     def _decode(self, op: dict[str, Any], response: httpx.Response) -> Any:
         try:
+            if op.get("operation") == "recoverChatDictionary":
+                # Never surface gateway-provided error messages or dictionary payloads in errors.
+                if response.status_code == 404:
+                    version = response.headers.get_list("X-Envai-Contract-Version")
+                    if version != ["3"]:
+                        raise CompatibilityError("Dictionary recovery requires contract 3")
+                if not 200 <= response.status_code < 300:
+                    if response.status_code == 426:
+                        raise CompatibilityError("Dictionary recovery requires contract 3")
+                    raise from_response(response.status_code, None, None)
+                if response.status_code != 200 or "no-store" not in {
+                    directive.strip().lower()
+                    for value in response.headers.get_list("Cache-Control")
+                    for directive in value.split(",")
+                }:
+                    raise CompatibilityError("Dictionary recovery did not return a no-store response")
             return self._decode_response(op, response)
         except ProtocolError as exc:
+            if op.get("operation") == "recoverChatDictionary":
+                raise CompatibilityError("Dictionary recovery response is unavailable or malformed") from None
+            if op.get("protected_message"):
+                raise CompatibilityError("Protected message acceptance could not be verified") from None
             if op.get("operation") == "getCapabilities":
                 raise CompatibilityError(
                     "Server capabilities do not establish the selected contract"
@@ -557,6 +599,17 @@ class TransportBase:
                     raise ProtocolError(
                         "Terminal snapshot belongs to a different completion", raw=value
                     )
+        if op.get("protected_message") and (
+            response.status_code != 202 or not isinstance(value, dict) or value.get("anonymize") is not True
+        ):
+            raise CompatibilityError("Protected message acceptance was not confirmed")
+        if op.get("operation") == "recoverChatDictionary":
+            requested_turn = op["requested_turn_id"]
+            if value.get("chat_id") != op["path_params"]["chat_id"] or (
+                ("turn_id" in value) != (requested_turn is not None)
+                or value.get("turn_id") != requested_turn
+            ):
+                raise CompatibilityError("Dictionary recovery returned a different scope")
         if op.get("attachment_ids") and value.get("attachment_ids") != op["attachment_ids"]:
             raise ProtocolError("Message acceptance omitted or changed attachment IDs", raw=value)
         if op["unwrap"]:
@@ -597,7 +650,7 @@ class SyncTransport(TransportBase):
     def _request(self, operation: str, **kwargs: Any) -> Any:
         options = kwargs.get("request_options")
         op, url, request = self._prepare(operation, **kwargs)
-        if (op["method"] != "GET" and self._negotiated(operation)) or operation == "getDetachedTask":
+        if self._requires_preflight(operation, op):
             capabilities = self._request(
                 "getCapabilities", path_params={}, query={}, headers={}, request_options=options
             )
@@ -659,7 +712,7 @@ class AsyncTransport(TransportBase):
     async def _request(self, operation: str, **kwargs: Any) -> Any:
         options = kwargs.get("request_options")
         op, url, request = self._prepare(operation, **kwargs)
-        if (op["method"] != "GET" and self._negotiated(operation)) or operation == "getDetachedTask":
+        if self._requires_preflight(operation, op):
             capabilities = await self._request(
                 "getCapabilities", path_params={}, query={}, headers={}, request_options=options
             )

@@ -36,6 +36,21 @@ class TurnFailedEvent(Event):
     data: models.ATPTurnFailed
 
 @dataclass(frozen=True)
+class TurnAnonymizationStartedEvent(Event):
+    type: Literal['turn.anonymization.started']
+    data: models.ATPTurnAnonymizationStarted
+
+@dataclass(frozen=True)
+class TurnAnonymizationFinishedEvent(Event):
+    type: Literal['turn.anonymization.finished']
+    data: models.ATPTurnAnonymizationFinished
+
+@dataclass(frozen=True)
+class TurnDictionaryDeltaEvent(Event):
+    type: Literal['turn.dictionary.delta']
+    data: models.ATPTurnDictionaryDelta
+
+@dataclass(frozen=True)
 class TurnSteeredEvent(Event):
     type: Literal['turn.steered']
     data: models.ATPTurnSteered
@@ -200,7 +215,7 @@ class BillingCredit_ExhaustedEvent(Event):
     type: Literal['billing.credit_exhausted']
     data: models.ATPBillingCredit_Exhausted
 
-KnownEvent = Union[PingEvent, ChatTitleUpdatedEvent, TurnStartedEvent, TurnCompletedEvent, TurnCancelledEvent, TurnFailedEvent, TurnSteeredEvent, AgentStartedEvent, AgentPlanEvent, AgentTextDeltaEvent, AgentTextDoneEvent, AgentReasoningDeltaEvent, AgentReasoningDoneEvent, AgentDelegatedEvent, AgentToolStartEvent, AgentToolDeltaEvent, AgentToolCompleteEvent, AgentToolRequestEvent, AgentToolResultEvent, AgentEscalateEvent, AgentEscalationResultEvent, AgentArtifactEvent, AgentContextCompactingEvent, AgentContextCompactedEvent, AgentDoneEvent, AgentFailedEvent, ApprovalRequestEvent, ApprovalResponseEvent, ApprovalExpireEvent, TaskStartedEvent, TaskEventEvent, TaskCompletedEvent, TaskFailedEvent, TaskCancelledEvent, ChatDeliveryQueuedEvent, ChatDeliveryDeliveredEvent, ChatCronWakeupEvent, BillingLimit_ReachedEvent, BillingCredit_ExhaustedEvent]
+KnownEvent = Union[PingEvent, ChatTitleUpdatedEvent, TurnStartedEvent, TurnCompletedEvent, TurnCancelledEvent, TurnFailedEvent, TurnAnonymizationStartedEvent, TurnAnonymizationFinishedEvent, TurnDictionaryDeltaEvent, TurnSteeredEvent, AgentStartedEvent, AgentPlanEvent, AgentTextDeltaEvent, AgentTextDoneEvent, AgentReasoningDeltaEvent, AgentReasoningDoneEvent, AgentDelegatedEvent, AgentToolStartEvent, AgentToolDeltaEvent, AgentToolCompleteEvent, AgentToolRequestEvent, AgentToolResultEvent, AgentEscalateEvent, AgentEscalationResultEvent, AgentArtifactEvent, AgentContextCompactingEvent, AgentContextCompactedEvent, AgentDoneEvent, AgentFailedEvent, ApprovalRequestEvent, ApprovalResponseEvent, ApprovalExpireEvent, TaskStartedEvent, TaskEventEvent, TaskCompletedEvent, TaskFailedEvent, TaskCancelledEvent, ChatDeliveryQueuedEvent, ChatDeliveryDeliveredEvent, ChatCronWakeupEvent, BillingLimit_ReachedEvent, BillingCredit_ExhaustedEvent]
 EVENT_TYPES = {
     'ping': PingEvent,
     'chat.title.updated': ChatTitleUpdatedEvent,
@@ -208,6 +223,9 @@ EVENT_TYPES = {
     'turn.completed': TurnCompletedEvent,
     'turn.cancelled': TurnCancelledEvent,
     'turn.failed': TurnFailedEvent,
+    'turn.anonymization.started': TurnAnonymizationStartedEvent,
+    'turn.anonymization.finished': TurnAnonymizationFinishedEvent,
+    'turn.dictionary.delta': TurnDictionaryDeltaEvent,
     'turn.steered': TurnSteeredEvent,
     'agent.started': AgentStartedEvent,
     'agent.plan': AgentPlanEvent,
