@@ -22,7 +22,7 @@ from .errors import (
     TransportError,
     from_response,
 )
-from .events import Event, SSEDecoder, parse_event
+from .events import Event, SSEDecoder, _is_pii_event, parse_event
 
 
 class StreamState:
@@ -75,7 +75,9 @@ class StreamState:
     def _event(self, raw: str, *, snapshot: bool = False) -> Event | None:
         event = parse_event(raw, contract_version=self.contract_version)
         if event.chat_id != self.chat_id:
-            raise ProtocolError("SSE event belongs to a different chat", raw=event.raw)
+            raise ProtocolError(
+                "SSE event belongs to a different chat", raw=None if _is_pii_event(event.raw) else event.raw
+            )
         if event.type == "ping":
             self.live = True
             self.client._observe("stream.live", last_seq=self.last_seq)

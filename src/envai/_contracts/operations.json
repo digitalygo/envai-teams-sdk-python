@@ -293,6 +293,44 @@
     "stream": false,
     "public": true
   },
+  "recoverChatDictionary": {
+    "method": "GET",
+    "path": "/atp/v3/chats/{chat_id}/dictionary",
+    "params": [
+      {
+        "name": "chat_id",
+        "in": "path",
+        "required": true,
+        "description": "Chat id `cht_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "turn_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+        },
+        "description": "Return the persisted mapping delta for this turn instead of the current full dictionary."
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/DictionaryRecoveryResponse"
+    },
+    "response_type": "DictionaryRecoveryResponse",
+    "unwrap": false,
+    "auth": true,
+    "stream": false,
+    "public": true
+  },
   "streamChatEvents": {
     "method": "GET",
     "path": "/atp/v3/chats/{chat_id}/events",

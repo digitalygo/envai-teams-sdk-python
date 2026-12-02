@@ -132,6 +132,7 @@ class RunnerState:
         turn_id: str,
         max_concurrency: int = 4,
         timeout_margin: float = 0.1,
+        require_scoped_signatures: bool = False,
     ):
         if (
             not scope or scope.startswith("envai:internal:")
@@ -146,6 +147,9 @@ class RunnerState:
             raise ValueError("A deduplication store is required; choose durable storage explicitly")
         self.client, self.registry, self.store = client, registry, store
         self.scope, self.chat_id, self.turn_id = scope, chat_id, turn_id
+        if type(require_scoped_signatures) is not bool or (require_scoped_signatures and self.background):
+            raise ValueError("Scoped tool verification requires a foreground runner")
+        self.require_scoped_signatures = require_scoped_signatures
         self.max_concurrency, self.timeout_margin = max_concurrency, timeout_margin
         self._contexts: dict[str, ToolContext] = {}
         self._guard = threading.RLock()
@@ -313,7 +317,10 @@ class ClientToolRunner(RunnerState):
             return
         if event.type != "agent.tool.request" or self.closed:
             return
-        payload = self.verifier.verify(event.raw["data"])
+        payload = (
+            self.verifier.verify_scoped(event, self.chat_id, self.turn_id)
+            if self.require_scoped_signatures else self.verifier.verify(event.raw["data"])
+        )
         with self._guard:
             if self.closed or not self._check(event, task_id):
                 return
@@ -431,7 +438,10 @@ class AsyncClientToolRunner(RunnerState):
             return
         if event.type != "agent.tool.request" or self.closed:
             return
-        payload = await self.verifier.verify(event.raw["data"])
+        payload = (
+            await self.verifier.verify_scoped(event, self.chat_id, self.turn_id)
+            if self.require_scoped_signatures else await self.verifier.verify(event.raw["data"])
+        )
         if self.closed or not self._check(event, task_id):
             return
         self._bind_owner(event, task_id)

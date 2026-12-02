@@ -8,13 +8,16 @@ import math
 import re
 import threading
 import time
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 import rfc8785
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .errors import ToolVerificationError
+
+if TYPE_CHECKING:
+    from .events import Event
 
 
 def normalize_arguments(value: Any) -> Any:
@@ -94,6 +97,37 @@ def verify(jwks: dict[str, Any], data: dict[str, Any], payload: bytes) -> None:
         raise ToolVerificationError("Client tool signature verification failed") from exc
 
 
+def _scoped_proof(event: Event, chat_id: str, turn_id: str) -> tuple[dict[str, Any], bytes]:
+    """Take a strict foreground proof with an application-supplied chat and turn."""
+    try:
+        ulid = r"[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}"
+        if (
+            event.v != 3 or event.type != "agent.tool.request"
+            or event.chat_id != chat_id or event.turn_id != turn_id
+            or event.raw.get("chat_id") != chat_id or event.raw.get("turn_id") != turn_id
+            or not re.fullmatch("cht_" + ulid, chat_id)
+            or not re.fullmatch("cmpl_" + ulid, turn_id)
+        ):
+            raise ValueError("Invalid tool request scope")
+        data = event.raw["data"]
+        signature = data["signature"]
+        scoped = signature["scoped"]
+        if (
+            signature["alg"] != "EdDSA"
+            or set(scoped) != {"version", "kid", "sig"}
+            or type(scoped["version"]) is not int or scoped["version"] != 1
+            or not isinstance(scoped["kid"], str) or not scoped["kid"].strip()
+            or base64.urlsafe_b64encode(_decode(scoped["sig"], 64)).decode().rstrip("=") != scoped["sig"]
+        ):
+            raise ValueError("Invalid scoped proof")
+        return {"signature": {"alg": "EdDSA", "kid": scoped["kid"], "sig": scoped["sig"]}}, (
+            b"envai-teams:client-tool:scope:v1\n" + chat_id.encode() + b"\n"
+            + turn_id.encode() + b"\n" + signing_payload(data)
+        )
+    except (AttributeError, KeyError, TypeError, ValueError, ToolVerificationError):
+        raise ToolVerificationError("Scoped client tool request could not be verified") from None
+
+
 class JwksVerifier:
     def __init__(self, fetch: Callable[[], dict[str, Any]], *, ttl: float = 300):
         if ttl < 0:
@@ -105,6 +139,13 @@ class JwksVerifier:
 
     def verify(self, data: dict[str, Any]) -> bytes:
         payload = signing_payload(data)
+        return self._verify_proof(data, payload)
+
+    def verify_scoped(self, event: Event, chat_id: str, turn_id: str) -> bytes:
+        proof, payload = _scoped_proof(event, chat_id, turn_id)
+        return self._verify_proof(proof, payload)
+
+    def _verify_proof(self, data: dict[str, Any], payload: bytes) -> bytes:
         if data.get("signature", {}).get("alg") != "EdDSA":
             raise ToolVerificationError("Unsupported client tool signature algorithm")
         with self._lock:
@@ -131,6 +172,13 @@ class AsyncJwksVerifier:
 
     async def verify(self, data: dict[str, Any]) -> bytes:
         payload = signing_payload(data)
+        return await self._verify_proof(data, payload)
+
+    async def verify_scoped(self, event: Event, chat_id: str, turn_id: str) -> bytes:
+        proof, payload = _scoped_proof(event, chat_id, turn_id)
+        return await self._verify_proof(proof, payload)
+
+    async def _verify_proof(self, data: dict[str, Any], payload: bytes) -> bytes:
         if data.get("signature", {}).get("alg") != "EdDSA":
             raise ToolVerificationError("Unsupported client tool signature algorithm")
         async with self._lock:

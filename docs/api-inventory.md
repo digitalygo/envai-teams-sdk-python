@@ -1,6 +1,6 @@
 # API inventory
 
-The reviewed 92 SDK operation IDs (89 callable operations plus 3 unsupported API-key management stubs), selected from the 147-operation server contract pinned at backend commit `cc1ca7f7384bc7dd86f277d026e9c4f88386491b` (`digitalygo/envai-teams`). This source is unreleased; the `1.0.0a6` baseline contains 78 operations. The 14 operations added by this source are marked **new**. Canonical ATP operations use contract3; the two explicit legacy reads require read-only contract2. Public Wiki methods are negotiated; Wiki JWKS is public. No internal Decisions QUERY, artifact-write, or CAS endpoint is invented.
+The reviewed 93 SDK operation IDs (90 callable operations plus 3 unsupported API-key management stubs), selected from the 148-operation server contract pinned at backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb` (`digitalygo/envai-teams`). This source is unreleased; the `1.0.0a6` baseline contains 78 operations. The 14 operations added by this source are marked **new**. Canonical ATP operations use contract3; the two explicit legacy reads require read-only contract2. Public Wiki methods are negotiated; Wiki JWKS is public. No internal Decisions QUERY, artifact-write, or CAS endpoint is invented.
 
 | Operation ID | Method | Path |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ The reviewed 92 SDK operation IDs (89 callable operations plus 3 unsupported API
 | classifyChoice | POST | `/atp/v3/chats/{chat_id}/classify-choice` |
 | startIndependentJob | POST | `/atp/v3/chats/{chat_id}/jobs` |
 | sendChatMessage | POST | `/atp/v3/chats/{chat_id}/messages` |
+| recoverChatDictionary | GET | `/atp/v3/chats/{chat_id}/dictionary` |
 | streamChatEvents | GET | `/atp/v3/chats/{chat_id}/events` |
 | cancelChatTurn | POST | `/atp/v3/chats/{chat_id}/cancel` |
 | steerChatTurn | POST | `/atp/v3/chats/{chat_id}/steer` |
@@ -120,4 +121,4 @@ The generated `ProjectReportsService` in `_generated.py` is replaced on the clie
 
 ## Event catalog
 
-The pinned event snapshot defines 39 typed ATP event types. `chat.title.updated`, `chat.cron.wakeup`, `billing.limit_reached` and `billing.credit_exhausted` were already typed in `envai.event_models` before this source; they are not new classes. Only `chat.title.updated` exists in the frozen ATP2 catalog.
+The pinned event snapshot defines 42 typed ATP event types. `chat.title.updated`, `chat.cron.wakeup`, `billing.limit_reached` and `billing.credit_exhausted` were already typed in `envai.event_models` before this source; they are not new classes. Only `chat.title.updated` exists in the frozen ATP2 catalog.

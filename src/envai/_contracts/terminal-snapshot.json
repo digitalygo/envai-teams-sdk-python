@@ -221,6 +221,14 @@
               "type": "string",
               "minLength": 1
             },
+            "anonymize": {
+              "type": "boolean",
+              "const": true
+            },
+            "dictionary_revision": {
+              "type": "integer",
+              "minimum": 0
+            },
             "usage": {
               "$ref": "#/$defs/CompletionTerminalSnapshotUsage"
             },

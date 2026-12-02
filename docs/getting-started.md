@@ -4,7 +4,7 @@
 
 ## Package installation
 
-The package version in this source tree is the `1.0.0a6` baseline (git tag `v1.0.0-alpha.6`), which already includes [contract3/Wiki V1 support](migration-contract3.md). The source on this branch is **unreleased**: it adds project resources (chat title update, workspace and chat deletion, chat crons, project skills, project usage and log reports), 92 operations and the new `PaymentRequiredError`. Tag `v1.0.0-alpha.6` is an unreleased repository baseline; publication to PyPI is not claimed unless verified on the package index. Installing an existing package does not provide the new features until a release is cut from this branch. To evaluate them, install from a reviewed source commit. This guide asserts no newly published version.
+The package version in this source tree is the `1.0.0a6` baseline (git tag `v1.0.0-alpha.6`), which already includes [contract3/Wiki V1 support](migration-contract3.md). The source on this branch is **unreleased**: it adds project resources (chat title update, workspace and chat deletion, chat crons, project skills, project usage and log reports), 93 operations and the new `PaymentRequiredError`. Tag `v1.0.0-alpha.6` is an unreleased repository baseline; publication to PyPI is not claimed unless verified on the package index. Installing an existing package does not provide the new features until a release is cut from this branch. To evaluate them, install from a reviewed source commit. This guide asserts no newly published version.
 
 Requires Python 3.11 or newer. Use an isolated virtual environment and a supported, patched Python release.
 
@@ -84,4 +84,4 @@ Reuse clients and close them with `with` / `async with`. Async clients must use 
 
 ## Verification scope
 
-The bundled contract is pinned to backend commit `cc1ca7f7384bc7dd86f277d026e9c4f88386491b` (92 operations). Tests use HTTP mocks, signed fixture data, and temporary local stores. They do not require Envai credentials or contact a production API. Passing tests proves the client's bundled-contract behavior; verify your deployment URL, access, team configuration, and available capabilities separately.
+The bundled contract is pinned to backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb` (93 operations). Tests use HTTP mocks, signed fixture data, and temporary local stores. They do not require Envai credentials or contact a production API. Passing tests proves the client's bundled-contract behavior; verify your deployment URL, access, team configuration, and available capabilities separately.

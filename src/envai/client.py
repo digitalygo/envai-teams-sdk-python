@@ -153,6 +153,8 @@ class ChatsService(generated.ChatsService):
         attachment_ids: list[str] | None = None,
         strict_model: bool = False,
         model: str | None | object = _MISSING,
+        anonymize: bool = False,
+        dictionary: dict[str, str] | None = None,
         idempotency_key: str | None = None,
         **stream_options: Any,
     ) -> Generator[Event, None, None]:
@@ -176,7 +178,9 @@ class ChatsService(generated.ChatsService):
                         chat_id,
                         body={"message": message, "attachment_ids": attachment_ids or [],
                               **({"strict_model": strict_model} if strict_model is not False else {}),
-                              **({"model": model} if model is not _MISSING else {})},
+                              **({"model": model} if model is not _MISSING else {}),
+                              **({"anonymize": anonymize} if anonymize is not False else {}),
+                              **({"dictionary": dictionary} if dictionary is not None else {})},
                         idempotency_key=idempotency_key, request_options=options,
                     )
                     for previous in _safe_replay(replay, accepted.turn_id):
@@ -201,6 +205,8 @@ class ChatsService(generated.ChatsService):
         attachment_ids: list[str] | None = None,
         strict_model: bool = False,
         model: str | None | object = _MISSING,
+        anonymize: bool = False,
+        dictionary: dict[str, str] | None = None,
         idempotency_key: str | None = None,
         **stream_options: Any,
     ) -> TurnResult:
@@ -212,6 +218,8 @@ class ChatsService(generated.ChatsService):
             attachment_ids=attachment_ids,
             strict_model=strict_model,
             model=model,
+            anonymize=anonymize,
+            dictionary=dictionary,
             idempotency_key=idempotency_key,
             **stream_options,
         )
@@ -303,6 +311,8 @@ class AsyncChatsService(generated.AsyncChatsService):
         attachment_ids: list[str] | None = None,
         strict_model: bool = False,
         model: str | None | object = _MISSING,
+        anonymize: bool = False,
+        dictionary: dict[str, str] | None = None,
         idempotency_key: str | None = None,
         **stream_options: Any,
     ) -> AsyncGenerator[Event, None]:
@@ -326,7 +336,9 @@ class AsyncChatsService(generated.AsyncChatsService):
                             chat_id,
                             body={"message": message, "attachment_ids": attachment_ids or [],
                               **({"strict_model": strict_model} if strict_model is not False else {}),
-                              **({"model": model} if model is not _MISSING else {})},
+                              **({"model": model} if model is not _MISSING else {}),
+                              **({"anonymize": anonymize} if anonymize is not False else {}),
+                              **({"dictionary": dictionary} if dictionary is not None else {})},
                             idempotency_key=idempotency_key, request_options=options,
                         )
                         for previous in _safe_replay(replay, accepted.turn_id):
@@ -351,6 +363,8 @@ class AsyncChatsService(generated.AsyncChatsService):
         attachment_ids: list[str] | None = None,
         strict_model: bool = False,
         model: str | None | object = _MISSING,
+        anonymize: bool = False,
+        dictionary: dict[str, str] | None = None,
         idempotency_key: str | None = None,
         **stream_options: Any,
     ) -> TurnResult:
@@ -362,6 +376,8 @@ class AsyncChatsService(generated.AsyncChatsService):
             attachment_ids=attachment_ids,
             strict_model=strict_model,
             model=model,
+            anonymize=anonymize,
+            dictionary=dictionary,
             idempotency_key=idempotency_key,
             **stream_options,
         )
