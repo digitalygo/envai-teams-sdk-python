@@ -6,7 +6,7 @@
 
 `EnvaiClient` and `AsyncEnvaiClient` expose the same operation names. Await async methods. Service groups are `workspaces`, `tools`, `chats`, `chat_crons`, `project_skills`, `project_reports`, `completions`, `files`, `agents`, `teams`, `models`, `api_keys`, `images`, and `capabilities`. The three project groups are new in this unreleased source; the `1.0.0a6` baseline does not have them.
 
-Every reviewed contract operation (the 92-operation subset supported by this SDK; not the full 146 server operations) also has a snake_case primitive directly on the client: `sendChatMessage` becomes `send_chat_message`. Inspect [generated signatures](../src/envai/_generated.py) for exact positional/keyword arguments and return annotations. [The inventory](api-inventory.md) lists HTTP paths and operation IDs; paths are relative to `/api/v1` except origin-level JWKS.
+Every reviewed contract operation (the 92-operation subset supported by this SDK; not the full 147 server operations) also has a snake_case primitive directly on the client: `sendChatMessage` becomes `send_chat_message`. Inspect [generated signatures](../src/envai/_generated.py) for exact positional/keyword arguments and return annotations. [The inventory](api-inventory.md) lists HTTP paths and operation IDs; paths are relative to `/api/v1` except origin-level JWKS.
 
 Use generated request types from `envai.models`, or supported JSON dictionaries where a method accepts them. API field names stay snake_case. A missing optional field is omitted from JSON; explicit null is allowed only for nullable fields. Existing `ApiKey` model definitions (such as `ApiKeyCreate.expires_at` or `ApiKeyCreatedData.token`) document the historical or session-bound schema; API key creation is unsupported in this bearer client and blocked locally by stubs. Never log plaintext keys or tokens.
 
@@ -24,7 +24,7 @@ Multipart inputs use HTTPX-style file tuples. Opening local files is an applicat
 
 ## Project resources
 
-New in this unreleased source (backend contract `f970714c0a358ff94b14f15eabde197c55861e74`). Every method below exists on both `EnvaiClient` and `AsyncEnvaiClient` with identical names; async methods are awaited. Bodies accept the typed model or a dictionary. Omitted optional body fields are not sent; explicit `None` is sent only for nullable fields.
+New in this unreleased source (backend contract `cc1ca7f7384bc7dd86f277d026e9c4f88386491b`). Every method below exists on both `EnvaiClient` and `AsyncEnvaiClient` with identical names; async methods are awaited. Bodies accept the typed model or a dictionary. Omitted optional body fields are not sent; explicit `None` is sent only for nullable fields.
 
 | Group | Methods | Result |
 | --- | --- | --- |
@@ -123,4 +123,4 @@ Workspaces, chats, agents and teams now expose immutable `project_id` ownership 
 
 Tool registrations are project-wide, not user-wide. Use `create_project_tool`, `list_project_tools`, etc., or `client.tools`. Deprecated UserTool names forward to the same project-scoped operations and do not preserve user-wide visibility. A project key determines the project; an optional project header must match the authenticated project.
 
-The exact server snapshot (backend commit `f970714c0a358ff94b14f15eabde197c55861e74`) contains 146 operations. This SDK generates only the reviewed 92-operation allowlist in `scripts/sdk-operations.json`: 89 callable operations plus 3 API-key administration stubs that fail locally. Human-session, internal, financial and billing administration methods are not generated. This is not full parity with all 146 server operations.
+The exact server snapshot (backend commit `cc1ca7f7384bc7dd86f277d026e9c4f88386491b`) contains 147 operations. This SDK generates only the reviewed 92-operation allowlist in `scripts/sdk-operations.json`: 89 callable operations plus 3 API-key administration stubs that fail locally. Human-session, internal, financial and billing administration methods are not generated. This is not full parity with all 147 server operations.

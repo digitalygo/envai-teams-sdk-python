@@ -1982,6 +1982,8 @@ class WorkspaceFile(Model):
     mime_type: Union[str, None]
     content: Union[Union[str, None], None] = Field(default=None, repr=False)
     entries: Union[Union[list[WorkspaceFileEntry], None], None] = Field(default=None)
+    wiki_sources: Union[list[WorkspaceFileWikiSource], None] = Field(default=None)
+    wiki: Union[WorkspaceFileWikiEntry, None] = Field(default=None)
 
 
 class WorkspaceFileEntry(Model):
@@ -1991,6 +1993,38 @@ class WorkspaceFileEntry(Model):
     size: int
     modified_at: Union[str, None]
     mime_type: Union[str, None]
+    wiki: Union[WorkspaceFileWikiEntry, None] = Field(default=None)
+
+
+class WorkspaceFileWikiSource(Model):
+    id: str
+    file_id: str
+    kind: Literal['source']
+    name: str
+    original_name: str
+    path: Union[str, None]
+    canonical_raw_path: Union[str, None]
+    mime_type: str
+    byte_size: int
+    lifecycle: Literal['uploaded', 'inbox', 'raw', 'outbox', 'deleting', 'deleted']
+    status: Literal['uploaded', 'inbox', 'raw', 'outbox', 'deleting', 'deleted']
+    source_revision: int
+    revision: int
+    conversion: ConversionState
+    indexing: IndexingState
+    error_code: Union[str, None]
+    recoverable: bool
+    created_at: Union[str, None]
+    updated_at: Union[str, None]
+
+
+class WorkspaceFileWikiEntry(Model):
+    kind: Literal['source', 'artifact']
+    id: str
+    revision: int
+    status: Literal['raw', 'live']
+    created_at: Union[str, None] = Field(default=None)
+    updated_at: Union[str, None] = Field(default=None)
 
 
 class WorkspaceFileResource(Model):
@@ -2340,6 +2374,9 @@ class ATPAgentEscalationResult(Model):
 
 class ATPAgentArtifact(Model):
     artifact_id: str
+    path: Union[str, None] = Field(default=None)
+    generation_id: Union[str, None] = Field(default=None)
+    expires_at: Union[str, None] = Field(default=None)
     name: str
     media_type: str
     size: int
@@ -2849,6 +2886,8 @@ ModelCatalogResource.model_rebuild()
 WebhookOk.model_rebuild()
 WorkspaceFile.model_rebuild()
 WorkspaceFileEntry.model_rebuild()
+WorkspaceFileWikiSource.model_rebuild()
+WorkspaceFileWikiEntry.model_rebuild()
 WorkspaceFileResource.model_rebuild()
 WorkspaceFileRequest.model_rebuild()
 ConvertToPdfRequest.model_rebuild()

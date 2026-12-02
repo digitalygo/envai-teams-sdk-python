@@ -10,30 +10,30 @@ ROOT = Path(__file__).parents[1]
 PINS = {'events-v2.json': (47787,
                     '88d41835f88c0cc4ad071b06ed4623882c6b64144baf312c4a095504c98cd7d6',
                     '02b13b23cd06eacd81059d1ed99e0027769d75e4'),
- 'events.json': (68376,
-                 '7522d63756d624e7ebc7a2a5787f8ab2d6fc0099c5c70e56e65cf08e93daae85',
-                 'e4713436407e2c27cdecb8d49dd3f815cc2e5870'),
- 'openapi.yaml': (500235,
-                  '13a177fd31dc61e108e61c5209b1395e57735ca6049f3737e33e3be9eb3109e0',
-                  '388995332129814273560703eb16a36cb51e4d73'),
+ 'events.json': (68953,
+                 '662bf6234c0469ac2252509e7241457c707537df65ba363d8d86b55610322b57',
+                 'f5445f4799d89dfe3ebdc441e2dba805e9cf9b57'),
+ 'openapi.yaml': (505225,
+                  'a627c5a455771f6a3e702a41167f7b2df383ae91f9c1fff5c89149f709c94f2b',
+                  '4f3466738d74c0f3bcd36940be37b92d51c3a647'),
  'smidja-native.json': (13825,
                         '035065640fa4946a2e54297b1a22c69ea736827d38765b0cdaa80a28c3058f8b',
                         '6fd7074e23381d8875fc6e0b3aef4df99ab6297d'),
  'terminal-snapshot.json': (8578,
                             'c132b27031595c94a8b05eaf008545ccc3ac21d4dd170dd800c5e15b7f93e9bf',
                             '77d885bda661800972ed56837e69a57ab613da82'),
- 'wiki.json': (19558,
-               'e360060a42c1d69a6cd15de3ea33745567d23166785efcb08f161c7acb38d30c',
-               '3d495bbe3b4cf53af3cab29d86d3a032a7fa8b8c')}
+ 'wiki.json': (21977,
+               '60dba54f287dd9233a9908b6989b166f9f04f334794177709a7fb79097130015',
+               '839e5ea2813178d03faa6f8d5f95091dec6f8198')}
 
 
 def test_current_contract_sources_are_exact_and_separate_from_legacy():
     manifest = json.loads((ROOT / "tests/fixtures/contract3-provenance.json").read_text())
     assert manifest["repository"] == "digitalygo/envai-teams"
     assert manifest["source_state"] == "immutable_backend_commit"
-    assert manifest["commit"] == "f970714c0a358ff94b14f15eabde197c55861e74"
+    assert manifest["commit"] == "cc1ca7f7384bc7dd86f277d026e9c4f88386491b"
     assert manifest["contract_version"] == 3 and manifest["operations"] == 92
-    assert manifest["server_operations"] == 146
+    assert manifest["server_operations"] == 147
     assert len(PINS) == 6
     assert set(manifest["sources"]) == set(PINS)
     for name, (size, digest, blob) in PINS.items():
