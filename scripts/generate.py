@@ -77,7 +77,9 @@ def annotation(schema, name):
         return NAMES[("event:" if "/$defs/" in schema["$ref"] else "") + key]
     if "const" in schema:
         return f"Literal[{schema['const']!r}]"
-    if name in ("CapabilitiesFeaturesItem", "CapabilitiesFamiliesItem"):
+    # families and features are positive discovery lists, never parser allowlists.
+    if name in ("CapabilitiesFeaturesItem", "CapabilitiesFamiliesItem",
+                "CapabilitiesLegacyFeaturesItem", "CapabilitiesLegacyFamiliesItem"):
         return "str"
     if "enum" in schema:
         return "Literal[" + ", ".join(repr(x) for x in schema["enum"]) + "]"

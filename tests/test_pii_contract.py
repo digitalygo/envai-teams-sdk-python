@@ -30,6 +30,17 @@ async def resolve(maybe_awaitable):
     return await maybe_awaitable if inspect.isawaitable(maybe_awaitable) else maybe_awaitable
 
 
+def returned_strings(value):
+    """Every string the scripted answer returns, at any depth."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [item for child in value.values() for item in returned_strings(child)]
+    if isinstance(value, list):
+        return [item for child in value for item in returned_strings(child)]
+    return []
+
+
 @pytest.fixture(params=[EnvaiClient, AsyncEnvaiClient])
 async def setup(request):
     clients = []
@@ -82,7 +93,7 @@ async def test_protected_send_requires_positive_receipt(setup, confirmed, repres
     {"anonymize": 1},
     {"anonymize": None},
     {"dictionary": MAPPING},
-    {"anonymize": True, "attachment_ids": ["att_01ARZ3NDEKTSV4RRFFQ69G5FAV"]},
+    {"dictionary": MAPPING, "anonymize": False},
     {"anonymize": True, "dictionary": {"[CITY_1]": 42}},
     {"anonymize": True, "dictionary": {"bad": "fixture"}},
     {"anonymize": True, "dictionary": {f"[CITY_{n}]": "x"*4096 for n in range(1,258)}},
@@ -92,6 +103,58 @@ async def test_invalid_protected_options_stop_before_network(setup, body):
     with pytest.raises(ValidationError):
         await resolve(client.chats.send_message(CHAT, body={"message": "hi", **body}, idempotency_key="k"))
     assert not calls
+
+
+async def test_dictionary_without_anonymize_never_reaches_the_wire(setup):
+    """A dictionary value is never transmitted when anonymize was not affirmed."""
+    client, calls = setup(lambda _: pytest.fail("unexpected request"))
+    with pytest.raises(ValidationError) as error:
+        await resolve(client.chats.send_message(
+            CHAT, body={"message": "hi", "dictionary": MAPPING}, idempotency_key="k"))
+    assert "anonymize" in error.value.message
+    assert error.value.http_status is None
+    # No message and no capability preflight: the refusal is purely local.
+    assert not calls
+
+
+ATTACHMENT = "catt_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+PROTECTED_FEATURES = ("pii_anonymization", "chat_attachments", "chat_attachment_ocr_pii")
+
+
+@pytest.mark.parametrize("features", [
+    ("pii_anonymization", "chat_attachments"),
+    ("pii_anonymization", "chat_attachments", "chat_attachment_originals"),
+    ("pii_anonymization",),
+])
+async def test_protected_attachments_require_an_advertised_resolver(setup, features):
+    """Without a protected resolver the turn is refused; it is never sent plain."""
+    client, calls = setup(lambda _: pytest.fail("unexpected message"), features=features)
+    with pytest.raises(CompatibilityError):
+        await resolve(client.chats.send_message(
+            CHAT, body={"message": "hi", "anonymize": True, "attachment_ids": [ATTACHMENT]},
+            idempotency_key="k"))
+    assert [req.method for req in calls] == ["GET"]
+
+
+@pytest.mark.parametrize("confirmed", [True, False])
+async def test_protected_attachments_are_accepted_only_with_confirmation(setup, confirmed):
+    payload = {"status": "accepted", "turn_id": TURN, "attachment_ids": [ATTACHMENT]}
+    if confirmed:
+        payload["anonymize"] = True
+    client, calls = setup(
+        lambda _: httpx.Response(202, headers=ACK, json=payload), features=PROTECTED_FEATURES)
+    body = {"message": "hi", "anonymize": True, "attachment_ids": [ATTACHMENT]}
+    if confirmed:
+        result = await resolve(client.chats.send_message(CHAT, body=body, idempotency_key="k"))
+        assert result.anonymize is True and result.attachment_ids == [ATTACHMENT]
+        assert [req.method for req in calls] == ["GET", "POST"]
+        assert json.loads(calls[-1].content) == body
+        assert calls[-1].headers["Idempotency-Key"] == "k"
+    else:
+        with pytest.raises(CompatibilityError):
+            await resolve(client.chats.send_message(CHAT, body=body, idempotency_key="k"))
+        # The mutation was sent once and is never retried or downgraded.
+        assert [req.method for req in calls] == ["GET", "POST"]
 
 
 @pytest.mark.parametrize("enabled", [False, True])
@@ -126,7 +189,7 @@ async def test_recover_dictionary_scope_and_contract(setup, scoped):
         assert result.dictionary == MAPPING
 
 
-@pytest.mark.parametrize("case", ["missing-cap", "v2", "cache", "redirect", "404", "404-no-version", "chat", "turn", "shape", "wrong-version"])
+@pytest.mark.parametrize("case", ["missing-cap", "v2", "cache", "redirect", "404", "404-no-version", "404-no-envelope", "404-adversarial", "chat", "turn", "shape", "wrong-version"])
 async def test_recover_dictionary_fail_closed_without_exposing_payload(setup, case):
     headers = dict(PII_HEADERS)
     status = 200
@@ -137,13 +200,20 @@ async def test_recover_dictionary_fail_closed_without_exposing_payload(setup, ca
     elif case == "redirect":
         headers["Location"] = "https://example.test/no-follow"
         status = 307
-    elif case in ("404", "404-no-version"):
+    elif case in ("404", "404-no-version", "404-no-envelope", "404-adversarial"):
         status = 404
-        payload = {"error": {"message": SYNTHETIC, "details": MAPPING, "type": SYNTHETIC}}
-        if case == "404":
-            expected = NotFoundError
-        else:
+        # An ordinary controlled answer; no returned value may reach the caller.
+        payload = {"error": {"message": SYNTHETIC, "details": MAPPING, "type": "not_found",
+                             "code": SYNTHETIC}}
+        expected = NotFoundError
+        if case == "404-no-version":
             headers.pop("X-Envai-Contract-Version")
+        if case == "404-no-envelope":
+            payload = {"detail": SYNTHETIC}
+        if case == "404-adversarial":
+            # A returned field that would move a field-derived classification.
+            payload = {"error": {"message": SYNTHETIC, "details": MAPPING,
+                                 "type": "provider_error", "code": "contract_upgrade_required"}}
     elif case == "chat":
         payload["chat_id"] = OTHER_CHAT
     elif case == "turn":
@@ -166,6 +236,28 @@ async def test_recover_dictionary_fail_closed_without_exposing_payload(setup, ca
     assert getattr(error.value, "raw", None) is None
     assert getattr(error.value, "details", None) is None
     assert SYNTHETIC not in error.value.message
+    if case.startswith("404"):
+        # The classification comes from the HTTP status alone and every surfaced
+        # field is a stable sanitized value, never a returned one.
+        assert type(error.value) is NotFoundError
+        assert error.value.http_status == 404
+        assert error.value.code is None
+        assert error.value.type == "http_error"
+        assert error.value.message == "Dictionary recovery failed"
+        # Negative sentinel: no string the answer returned reaches the caller.
+        surfaced = json.dumps(
+            {
+                "type": error.value.type,
+                "code": error.value.code,
+                "message": error.value.message,
+                "details": error.value.details,
+                "raw": getattr(error.value, "raw", None),
+                "text": str(error.value),
+            },
+            default=str,
+        )
+        for returned in returned_strings(payload):
+            assert returned not in surfaced
     assert len(calls) == {"missing-cap": 1, "v2": 0}.get(case, 2)
 
 

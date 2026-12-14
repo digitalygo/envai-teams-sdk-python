@@ -6,8 +6,10 @@ import codecs
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from typing import Any
 
+from jsonschema import Draft202012Validator, FormatChecker
 from pydantic import TypeAdapter
 
 from . import models
@@ -31,6 +33,20 @@ PAYLOAD_TYPES = {
 }
 
 
+@lru_cache(maxsize=None)
+def _payload_validator(name: str) -> Draft202012Validator:
+    return Draft202012Validator({"$ref": f"#/$defs/{name}", **EVENTS}, format_checker=FormatChecker())
+
+
+@dataclass(frozen=True)
+class InnerEvent:
+    """Inner event carried by a `task.event` wrapper."""
+
+    type: str
+    typed: bool
+    payload: Any
+
+
 @dataclass(frozen=True)
 class Event:
     v: int
@@ -47,6 +63,30 @@ class Event:
     @property
     def terminal(self) -> bool:
         return self.type in TERMINAL_TYPES
+
+    def inner_event(self) -> InnerEvent | None:
+        """Typed inner event of a `task.event` wrapper; None for any other type.
+
+        A known inner type is validated against its contract payload schema and
+        hydrated, while an unknown additive inner type stays verbatim and untyped.
+        The outer task identity is never replaced by the inner payload.
+        """
+        if self.type != "task.event":
+            return None
+        data = self.raw.get("data")
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("event_type"), str)
+            or not isinstance(data.get("event_payload"), dict)
+        ):
+            raise ProtocolError("task.event wrapper is missing its inner event")
+        inner_type, payload = data["event_type"], data["event_payload"]
+        model = PAYLOAD_TYPES.get(inner_type)
+        if model is None:
+            return InnerEvent(inner_type, False, payload)
+        if next(_payload_validator(inner_type).iter_errors(payload), None):
+            raise ProtocolError("Invalid inner payload of a known task.event type")
+        return InnerEvent(inner_type, True, TypeAdapter(model).validate_python(payload))
 
 
 @dataclass(frozen=True)

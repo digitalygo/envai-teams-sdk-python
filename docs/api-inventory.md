@@ -1,6 +1,6 @@
 # API inventory
 
-The reviewed 93 SDK operation IDs (90 callable operations plus 3 unsupported API-key management stubs), selected from the 148-operation server contract pinned at backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb` (`digitalygo/envai-teams`). This source is unreleased; the `1.0.0a6` baseline contains 78 operations. The 14 operations added by this source are marked **new**. Canonical ATP operations use contract3; the two explicit legacy reads require read-only contract2. Public Wiki methods are negotiated; Wiki JWKS is public. No internal Decisions QUERY, artifact-write, or CAS endpoint is invented.
+The reviewed 93 SDK operation IDs (90 callable operations plus 3 unsupported API-key management stubs), selected from the 148-operation server contract pinned at backend commit `942e61b745914617d2c146ace2a4b311850729f7` (`digitalygo/envai-teams`). This source is unreleased; the `1.0.0a6` baseline contains 78 operations. The 14 operations added by this source are marked **new**. Canonical ATP operations use contract3; the two explicit legacy reads require read-only contract2. Public Wiki methods are negotiated; Wiki JWKS is public. No internal Decisions QUERY, artifact-write, or CAS endpoint is invented.
 
 | Operation ID | Method | Path |
 | --- | --- | --- |

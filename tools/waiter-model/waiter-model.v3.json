@@ -1,0 +1,1127 @@
+{
+  "model_id": "envai-teams-waiter-lifecycle",
+  "model_version": "1.3.0",
+  "checker_version": "envai-waiter-model-checker/1.3.0",
+  "description": "Bounded waiter lifecycle. The executable transition relation and property predicates are in waiter_model_check_v3.py (transitions, observe, stop, violations). Time is arrival order, not wall time.",
+  "server_pin": "942e61b745914617d2c146ace2a4b311850729f7",
+  "reproducible_command": "python3 waiter_model_check_v3.py --model waiter-model.v3.json --check --negative --json checker-report.v3.json",
+  "bounds": {
+    "max_states": 60000,
+    "max_depth": 16,
+    "max_polls": 3,
+    "rationale": "Three authorized reads allow running, running, terminal. The absolute budget ranges over fresh (0), partly spent (1), expired (2). State and depth limits abort incomplete runs, not semantic cuts.",
+    "deadline": 2
+  },
+  "domains": {
+    "mode": [
+      "independent",
+      "delegated"
+    ],
+    "capability_advertised": [
+      true,
+      false
+    ],
+    "origin_known": [
+      true,
+      false
+    ]
+  },
+  "required_features": {
+    "independent": "independent_jobs",
+    "delegated": "delegated_job_lifecycle"
+  },
+  "observations": [
+    {
+      "id": "running_ok",
+      "status": "running",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_completed",
+        "delegated.poll.target_match"
+      ]
+    },
+    {
+      "id": "completed_ok",
+      "status": "completed",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_completed",
+        "delegated.poll.target_match"
+      ]
+    },
+    {
+      "id": "failed_ok",
+      "status": "failed",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_failed"
+      ]
+    },
+    {
+      "id": "cancelled_ok",
+      "status": "cancelled",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_cancelled"
+      ]
+    },
+    {
+      "id": "task_mismatch",
+      "status": "completed",
+      "identity": "task_mismatch",
+      "cases": [
+        "independent.mismatch.task_id"
+      ]
+    },
+    {
+      "id": "target_conflict",
+      "status": "completed",
+      "identity": "target_conflict",
+      "cases": [
+        "independent.mismatch.target_chat",
+        "delegated.poll.target_conflict"
+      ]
+    },
+    {
+      "id": "target_omitted",
+      "status": "completed",
+      "identity": "target_omitted",
+      "cases": [
+        "independent.mismatch.target_chat_omitted",
+        "delegated.poll.target_omitted"
+      ],
+      "note": "The same observation is an identity failure for the independent waiter and an accepted answer for the delegated waiter."
+    },
+    {
+      "id": "origin_omitted",
+      "status": "completed",
+      "identity": "origin_omitted",
+      "cases": [
+        "independent.mismatch.origin_omitted"
+      ]
+    },
+    {
+      "id": "origin_empty",
+      "status": "completed",
+      "identity": "origin_empty",
+      "cases": [
+        "independent.poll.running_to_completed",
+        "independent.poll.running_to_failed",
+        "independent.poll.running_to_cancelled"
+      ]
+    },
+    {
+      "id": "origin_nonempty_matching",
+      "status": "completed",
+      "identity": "origin_nonempty_matching",
+      "cases": [
+        "independent.mismatch.origin_present",
+        "delegated.poll.target_match"
+      ]
+    },
+    {
+      "id": "origin_conflict",
+      "status": "completed",
+      "identity": "origin_conflict",
+      "cases": [
+        "independent.mismatch.origin_present",
+        "delegated.poll.origin_mismatch",
+        "delegated.poll.resume_without_request"
+      ]
+    },
+    {
+      "id": "task_unknown",
+      "status": "unknown",
+      "identity": "ok",
+      "cases": [
+        "independent.task_unknown"
+      ]
+    },
+    {
+      "id": "status_blocked",
+      "status": "blocked",
+      "identity": "ok",
+      "cases": [
+        "independent.status_outside_production"
+      ]
+    }
+  ],
+  "identity_rules": {
+    "independent": {
+      "ok": {
+        "accept": true
+      },
+      "task_mismatch": {
+        "accept": false
+      },
+      "target_conflict": {
+        "accept": false
+      },
+      "target_omitted": {
+        "accept": false
+      },
+      "origin_omitted": {
+        "accept": false
+      },
+      "origin_empty": {
+        "accept": true
+      },
+      "origin_nonempty_matching": {
+        "accept": false
+      },
+      "origin_conflict": {
+        "accept": false
+      }
+    },
+    "delegated": {
+      "ok": {
+        "accept": true
+      },
+      "task_mismatch": {
+        "accept": false
+      },
+      "target_conflict": {
+        "accept": false
+      },
+      "target_omitted": {
+        "accept": true
+      },
+      "origin_omitted": {
+        "accept": false
+      },
+      "origin_empty": {
+        "accept": false
+      },
+      "origin_nonempty_matching": {
+        "accept": true
+      },
+      "origin_conflict": {
+        "accept": false,
+        "accept_when_origin_unknown": true
+      }
+    }
+  },
+  "identity_rule_notes": {
+    "independent": "An independent job runs in the chat that started it: the task id must match, target_chat_id must be present and equal the requested chat, and origin_turn_id must be present and empty.",
+    "delegated": "Receipt task and target are authoritative. An absent snapshot target is allowed, conflicting target is not. A present nonempty origin is mandatory even on receipt-only resume. Compare its value only with a retained request. See apps/execution-plane/internal/chat/delegation.go:32-35,56-58,69-75.",
+    "origin_omitted": "origin_turn_id is a required field of DetachedTaskSnapshot in both modes, so an omitted origin is never equivalent to an empty origin.",
+    "target_omitted": "target_chat_id is optional in DetachedTaskSnapshot and carries omitempty at apps/execution-plane/internal/chat/detached.go:18, so a plain detached task omits it on the wire. Omission and conflict are therefore two distinct observations: omission is accepted by the delegated waiter and rejected by the independent waiter, conflict is rejected by both.",
+    "target_conflict": "A snapshot target that differs from the expected chat contradicts the receipt or the requested chat and is always an identity failure."
+  },
+  "mutant_identity_overrides": {
+    "ignore_origin_conflict": {
+      "delegated/origin_conflict": true
+    },
+    "delegated_omission_as_conflict": {
+      "delegated/target_omitted": false
+    },
+    "independent_omission_tolerated": {
+      "independent/target_omitted": true
+    }
+  },
+  "invariants": [
+    {
+      "id": "P1",
+      "kind": "state",
+      "severity": "required",
+      "title": "The waiter never cancels remotely",
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "delegated.timeout",
+        "delegated.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/delivery.go:31 (cancellation is a separate explicit call)"
+      ]
+    },
+    {
+      "id": "P2",
+      "kind": "state",
+      "severity": "required",
+      "title": "The waiter never resubmits a job",
+      "evidence_case_ids": [
+        "independent.mismatch.task_id",
+        "independent.mismatch.target_chat",
+        "independent.mismatch.origin_present",
+        "delegated.poll.target_conflict"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go:27 (a repeated request_id replays the receipt, it never starts a second job)",
+        "apps/execution-plane/internal/chat/delegation.go:36"
+      ]
+    },
+    {
+      "id": "P3",
+      "kind": "state",
+      "severity": "required",
+      "title": "A missing capability stops the waiter before the first task read",
+      "evidence_case_ids": [
+        "independent.capability.only_independent_jobs",
+        "delegated.capability.independent_waiter_refused",
+        "delegated.capability.only_delegated"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/capabilities.go:53"
+      ]
+    },
+    {
+      "id": "P4",
+      "kind": "state",
+      "severity": "required",
+      "title": "Only a production terminal status is returned as an outcome",
+      "evidence_case_ids": [
+        "independent.poll.running_to_completed",
+        "independent.poll.running_to_failed",
+        "independent.poll.running_to_cancelled",
+        "independent.status_outside_production"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/detached.go:159 (finishTask produces completed, failed or cancelled only)",
+        "packages/contracts/openapi.yaml DetachedTaskSnapshot.status enum"
+      ]
+    },
+    {
+      "id": "P5",
+      "kind": "state",
+      "severity": "required",
+      "title": "An identity mismatch ends the wait with a protocol error",
+      "evidence_case_ids": [
+        "independent.mismatch.task_id",
+        "independent.mismatch.target_chat",
+        "independent.mismatch.target_chat_omitted",
+        "independent.mismatch.origin_present",
+        "independent.mismatch.origin_omitted",
+        "delegated.poll.target_conflict",
+        "delegated.poll.origin_mismatch"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go:51",
+        "apps/execution-plane/internal/chat/delegation.go:74",
+        "packages/contracts/openapi.yaml DetachedTaskSnapshot"
+      ]
+    },
+    {
+      "id": "P6",
+      "kind": "state",
+      "severity": "required",
+      "title": "Timeout and caller cancellation leave the outcome unknown",
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "delegated.timeout",
+        "delegated.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go (the server owns no waiter deadline)"
+      ]
+    },
+    {
+      "id": "P7",
+      "kind": "state",
+      "severity": "required",
+      "title": "task_unknown stays distinct from every terminal status",
+      "evidence_case_ids": [
+        "independent.task_unknown"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/delivery.go:22 (404 not_found with code task_unknown)"
+      ]
+    },
+    {
+      "id": "P8",
+      "kind": "edge",
+      "severity": "required",
+      "title": "A failed wait never polls again",
+      "evidence_case_ids": [
+        "independent.mismatch.task_id",
+        "independent.timeout",
+        "delegated.poll.target_conflict",
+        "delegated.timeout",
+        "independent.timeout.terminal_after_deadline"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/delivery.go:17 (the read is idempotent; retrying a failed wait cannot change the outcome)"
+      ]
+    },
+    {
+      "id": "P9",
+      "kind": "state",
+      "severity": "required",
+      "title": "A delegated snapshot without target_chat_id is accepted and never reported as an identity failure",
+      "evidence_case_ids": [
+        "delegated.poll.target_omitted"
+      ],
+      "production_conformance": [
+        "packages/contracts/openapi.yaml TeamDelegationReceipt requires target_chat_id",
+        "packages/contracts/openapi.yaml DetachedTaskSnapshot.target_chat_id is optional",
+        "apps/execution-plane/internal/chat/detached.go:18 (target_chat_id is omitempty)"
+      ]
+    },
+    {
+      "id": "P10",
+      "kind": "state",
+      "severity": "required",
+      "title": "An independent snapshot without target_chat_id ends the wait with a protocol error",
+      "evidence_case_ids": [
+        "independent.mismatch.target_chat_omitted"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go:55 (an independent job record always sets the execution chat)"
+      ]
+    },
+    {
+      "id": "D.origin_required",
+      "title": "Reject missing and empty delegated origins even without the request",
+      "kind": "state",
+      "severity": "required",
+      "evidence_case_ids": [
+        "delegated.poll.resume_without_request"
+      ],
+      "additional_regression": "Receipt-only resume with an empty origin must fail locally as protocol after one read.",
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/delegation.go:32-35,56-58,69-75"
+      ]
+    },
+    {
+      "id": "D.origin_comparison",
+      "title": "Only a retained request supplies a value for comparison",
+      "kind": "state",
+      "severity": "required",
+      "evidence_case_ids": [
+        "delegated.poll.origin_mismatch",
+        "delegated.poll.resume_without_request"
+      ],
+      "additional_regression": "Receipt-only resume with an empty origin must fail locally as protocol after one read.",
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/delegation.go:32-35,56-58,69-75"
+      ]
+    },
+    {
+      "id": "independent.live_start",
+      "title": "Never start a read after expiry or cancellation",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ]
+    },
+    {
+      "id": "independent.whole_wait",
+      "title": "Keep the original deadline across capability negotiation and all polls; expiry stops the wait",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ]
+    },
+    {
+      "id": "independent.stop_wins",
+      "title": "A stopped wait stays failed with unknown outcome even after late delivery",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ]
+    },
+    {
+      "id": "independent.timely_terminal",
+      "title": "Return the matching valid terminal status before expiry",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "independent.poll.running_to_completed"
+      ]
+    },
+    {
+      "id": "delegated.live_start",
+      "title": "Never start a read after expiry or cancellation",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "delegated.timeout",
+        "delegated.caller_cancellation"
+      ]
+    },
+    {
+      "id": "delegated.whole_wait",
+      "title": "Keep the original deadline across capability negotiation and all polls; expiry stops the wait",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "delegated.timeout",
+        "delegated.caller_cancellation"
+      ]
+    },
+    {
+      "id": "delegated.stop_wins",
+      "title": "A stopped wait stays failed with unknown outcome even after late delivery",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "delegated.timeout",
+        "delegated.caller_cancellation"
+      ]
+    },
+    {
+      "id": "delegated.timely_terminal",
+      "title": "Return the matching valid terminal status before expiry",
+      "kind": "edge",
+      "severity": "required",
+      "evidence_case_ids": [
+        "delegated.poll.target_match"
+      ]
+    }
+  ],
+  "mutants": [
+    {
+      "id": "remote_cancel_on_timeout",
+      "description": "The waiter sends cancelDetachedTask when its deadline expires.",
+      "expected_violations": [
+        "P1",
+        "P6"
+      ]
+    },
+    {
+      "id": "remote_cancel_on_cancel",
+      "description": "The waiter sends cancelDetachedTask when the caller cancels.",
+      "expected_violations": [
+        "P1",
+        "P6"
+      ]
+    },
+    {
+      "id": "resubmit_on_identity_failure",
+      "description": "The waiter resubmits the job after an identity mismatch.",
+      "expected_violations": [
+        "P2"
+      ]
+    },
+    {
+      "id": "skip_capability_gate",
+      "description": "The waiter reads the task without negotiating the capability.",
+      "expected_violations": [
+        "P3"
+      ]
+    },
+    {
+      "id": "blocked_as_terminal",
+      "description": "The waiter returns a status outside the production terminal set as an outcome.",
+      "expected_violations": [
+        "P4"
+      ]
+    },
+    {
+      "id": "task_unknown_as_cancelled",
+      "description": "The waiter maps 404 task_unknown to a cancelled outcome.",
+      "expected_violations": [
+        "P7"
+      ]
+    },
+    {
+      "id": "continue_after_identity_failure",
+      "description": "The waiter keeps polling after an identity mismatch.",
+      "expected_violations": [
+        "P5",
+        "P10",
+        "D.origin_required",
+        "D.origin_comparison"
+      ]
+    },
+    {
+      "id": "timeout_reports_terminal",
+      "description": "The waiter reports a terminal outcome after its deadline expired.",
+      "expected_violations": [
+        "P6",
+        "independent.stop_wins",
+        "delegated.stop_wins"
+      ]
+    },
+    {
+      "id": "retry_after_timeout",
+      "description": "The waiter polls again after a timeout.",
+      "expected_violations": [
+        "P8",
+        "independent.live_start",
+        "delegated.live_start"
+      ]
+    },
+    {
+      "id": "delegated_omission_as_conflict",
+      "description": "The delegated waiter treats an omitted snapshot target as a conflict with the receipt.",
+      "expected_violations": [
+        "P9"
+      ]
+    },
+    {
+      "id": "independent_omission_tolerated",
+      "description": "The independent waiter tolerates an omitted snapshot target instead of confirming the execution chat.",
+      "expected_violations": [
+        "P10"
+      ]
+    },
+    {
+      "id": "return_late_terminal",
+      "description": "Publish a completed snapshot after timeout.",
+      "expected_violations": [
+        "independent.stop_wins",
+        "delegated.stop_wins"
+      ]
+    },
+    {
+      "id": "ignore_cancel",
+      "description": "Publish a completed snapshot after caller cancellation.",
+      "expected_violations": [
+        "independent.stop_wins",
+        "delegated.stop_wins"
+      ]
+    },
+    {
+      "id": "start_poll_after_expiry",
+      "description": "Dispatch a read after the deadline.",
+      "expected_violations": [
+        "independent.stop_wins",
+        "delegated.stop_wins",
+        "independent.whole_wait",
+        "independent.live_start",
+        "delegated.whole_wait",
+        "delegated.live_start"
+      ]
+    },
+    {
+      "id": "reset_after_negotiation",
+      "description": "Give the poll loop a new budget after negotiation consumed time.",
+      "expected_violations": [
+        "independent.whole_wait",
+        "independent.live_start",
+        "independent.stop_wins",
+        "delegated.whole_wait",
+        "delegated.live_start",
+        "delegated.stop_wins"
+      ]
+    },
+    {
+      "id": "drop_timely_terminal",
+      "description": "Fail a valid timely completion.",
+      "expected_violations": [
+        "independent.timely_terminal",
+        "delegated.timely_terminal"
+      ]
+    },
+    {
+      "id": "ignore_origin_conflict",
+      "description": "Ignore a conflicting origin despite a retained request.",
+      "expected_violations": ["D.origin_comparison"]
+    },
+    {
+      "id": "resume_empty_origin",
+      "description": "Accept a delegated empty origin without a retained request.",
+      "expected_violations": [
+        "D.origin_required"
+      ]
+    }
+  ],
+  "distribution": {
+    "plan": "Use waiter_model_check_v3.py and waiter-model.v3.json together, byte-identical across SDKs. Additional SDK regressions are separate from the frozen corpus.",
+    "targets": {
+      "go": "tools/waiter-model/",
+      "python": "tools/waiter-model/",
+      "typescript": "tools/waiter-model/",
+      "php": "tools/waiter-model/"
+    },
+    "requirements": [
+      "Check both files against evidence/model/SHA256SUMS.v3.",
+      "No third-party dependency and no network access: Python standard library only.",
+      "The checker must be run with the repository copy, not with the evidence copy, and its exit status must be reported.",
+      "Any change to the model or the checker requires a new model_version and a new evidence digest."
+    ]
+  },
+  "corpus": {
+    "file": "sdk-parity-accepted.json",
+    "revision": 3,
+    "count": 53,
+    "sha256": "fd3f1f8f276dea9e20c39db7bac8ddc645df4af627196083d9724f7b89043e02"
+  },
+  "witnesses": {
+    "independent.timely": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:running_ok",
+        "start_poll",
+        "receive:completed_ok"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "phase": "returned",
+        "returned_status": "completed",
+        "polls": 2,
+        "elapsed": 0
+      }
+    },
+    "independent.missing_feature": {
+      "trace": [
+        "start_capability",
+        "deny"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "phase": "failed",
+        "polls": 0,
+        "error_kind": "compatibility"
+      }
+    },
+    "independent.capability.timeout": {
+      "trace": [
+        "start_capability",
+        "expire",
+        "late:capability"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": false,
+        "late": "capability",
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "timeout",
+        "stopped": "timeout"
+      }
+    },
+    "independent.ready.timeout": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "expire"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": true,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "timeout",
+        "stopped": "timeout"
+      }
+    },
+    "independent.timeout.terminal_after_deadline": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:running_ok",
+        "start_poll",
+        "expire",
+        "late:completed_ok"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 2,
+        "authorized": true,
+        "late": "completed_ok",
+        "last_observation": "running_ok",
+        "elapsed": 2,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "timeout",
+        "stopped": "timeout"
+      }
+    },
+    "independent.capability.cancelled": {
+      "trace": [
+        "start_capability",
+        "caller_cancel",
+        "late:capability"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": false,
+        "late": "capability",
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "cancelled",
+        "stopped": "cancelled"
+      }
+    },
+    "independent.ready.cancelled": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "caller_cancel"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": true,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "cancelled",
+        "stopped": "cancelled"
+      }
+    },
+    "independent.poll.cancelled_local": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:running_ok",
+        "start_poll",
+        "caller_cancel",
+        "late:completed_ok"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 2,
+        "authorized": true,
+        "late": "completed_ok",
+        "last_observation": "running_ok",
+        "elapsed": 0,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "cancelled",
+        "stopped": "cancelled"
+      }
+    },
+    "independent.shared_budget": {
+      "trace": [
+        "start_capability",
+        "spend",
+        "authorize",
+        "start_poll",
+        "expire",
+        "late:completed_ok"
+      ],
+      "expect": {
+        "mode": "independent",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "deadline": 2,
+        "elapsed": 2,
+        "polls": 1,
+        "authorized": true,
+        "phase": "failed",
+        "error_kind": "timeout",
+        "outcome": "unknown"
+      }
+    },
+    "delegated.timely": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:running_ok",
+        "start_poll",
+        "receive:completed_ok"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "phase": "returned",
+        "returned_status": "completed",
+        "polls": 2,
+        "elapsed": 0
+      }
+    },
+    "delegated.missing_feature": {
+      "trace": [
+        "start_capability",
+        "deny"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "phase": "failed",
+        "polls": 0,
+        "error_kind": "compatibility"
+      }
+    },
+    "delegated.capability.timeout": {
+      "trace": [
+        "start_capability",
+        "expire",
+        "late:capability"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": false,
+        "late": "capability",
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "timeout",
+        "stopped": "timeout"
+      }
+    },
+    "delegated.ready.timeout": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "expire"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": true,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "timeout",
+        "stopped": "timeout"
+      }
+    },
+    "delegated.timeout.terminal_after_deadline": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:running_ok",
+        "start_poll",
+        "expire",
+        "late:completed_ok"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 2,
+        "authorized": true,
+        "late": "completed_ok",
+        "last_observation": "running_ok",
+        "elapsed": 2,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "timeout",
+        "stopped": "timeout"
+      }
+    },
+    "delegated.capability.cancelled": {
+      "trace": [
+        "start_capability",
+        "caller_cancel",
+        "late:capability"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": false,
+        "late": "capability",
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "cancelled",
+        "stopped": "cancelled"
+      }
+    },
+    "delegated.ready.cancelled": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "caller_cancel"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 0,
+        "authorized": true,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "cancelled",
+        "stopped": "cancelled"
+      }
+    },
+    "delegated.poll.cancelled_local": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:running_ok",
+        "start_poll",
+        "caller_cancel",
+        "late:completed_ok"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "polls": 2,
+        "authorized": true,
+        "late": "completed_ok",
+        "last_observation": "running_ok",
+        "elapsed": 0,
+        "phase": "failed",
+        "outcome": "unknown",
+        "returned_status": "none",
+        "error_kind": "cancelled",
+        "stopped": "cancelled"
+      }
+    },
+    "delegated.shared_budget": {
+      "trace": [
+        "start_capability",
+        "spend",
+        "authorize",
+        "start_poll",
+        "expire",
+        "late:completed_ok"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "deadline": 2,
+        "elapsed": 2,
+        "polls": 1,
+        "authorized": true,
+        "phase": "failed",
+        "error_kind": "timeout",
+        "outcome": "unknown"
+      }
+    },
+    "delegated.resume.origin_empty": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:origin_empty"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "origin_known": false,
+        "phase": "failed",
+        "error_kind": "protocol",
+        "last_identity_accepted": false
+      }
+    },
+    "delegated.resume.origin_omitted": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:origin_omitted"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "origin_known": false,
+        "phase": "failed",
+        "error_kind": "protocol",
+        "last_identity_accepted": false
+      }
+    },
+    "delegated.resume.origin_conflict": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:origin_conflict"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "origin_known": false,
+        "phase": "returned",
+        "error_kind": "none",
+        "last_identity_accepted": true
+      }
+    },
+    "delegated.retained.origin_conflict": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:origin_conflict"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "origin_known": true,
+        "phase": "failed",
+        "error_kind": "protocol",
+        "last_identity_accepted": false
+      }
+    },
+    "delegated.resume.target_omitted": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:target_omitted"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "origin_known": false,
+        "phase": "returned",
+        "error_kind": "none",
+        "last_identity_accepted": true
+      }
+    },
+    "delegated.resume.target_conflict": {
+      "trace": [
+        "start_capability",
+        "authorize",
+        "start_poll",
+        "receive:target_conflict"
+      ],
+      "expect": {
+        "mode": "delegated",
+        "remote_cancel_sent": false,
+        "resubmitted": false,
+        "origin_known": false,
+        "phase": "failed",
+        "error_kind": "protocol",
+        "last_identity_accepted": false
+      }
+    }
+  }
+}

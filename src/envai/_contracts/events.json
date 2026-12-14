@@ -965,6 +965,35 @@
         }
       }
     },
+    "agent.artifact.mutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_id",
+        "path",
+        "operation"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "description": "Scoped incarnation key, stable across overwrite and delete and distinct on recreate. Never a raw producer identity."
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/artifact/.+",
+          "description": "Canonical workspace path of the mutated artifact file."
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "created",
+            "updated",
+            "deleted"
+          ],
+          "description": "Committed ordinary artifact operation."
+        }
+      }
+    },
     "agent.context.compacting": {
       "type": "object",
       "additionalProperties": false,
@@ -1221,6 +1250,7 @@
                   "agent.escalate",
                   "agent.escalation.result",
                   "agent.artifact",
+                  "agent.artifact.mutation",
                   "agent.context.compacting",
                   "agent.context.compacted",
                   "agent.done",
@@ -1754,6 +1784,26 @@
             {
               "properties": {
                 "type": {
+                  "const": "agent.artifact.mutation"
+                },
+                "data": {
+                  "$ref": "#/$defs/agent.artifact.mutation"
+                },
+                "agent": {
+                  "$ref": "#/$defs/Agent"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Envelope"
+            },
+            {
+              "properties": {
+                "type": {
                   "const": "agent.context.compacting"
                 },
                 "data": {
@@ -2139,6 +2189,7 @@
                       "agent.escalate",
                       "agent.escalation.result",
                       "agent.artifact",
+                      "agent.artifact.mutation",
                       "agent.context.compacting",
                       "agent.context.compacted",
                       "agent.done",

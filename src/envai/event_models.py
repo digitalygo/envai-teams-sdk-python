@@ -131,6 +131,11 @@ class AgentArtifactEvent(Event):
     data: models.ATPAgentArtifact
 
 @dataclass(frozen=True)
+class AgentArtifactMutationEvent(Event):
+    type: Literal['agent.artifact.mutation']
+    data: models.ATPAgentArtifactMutation
+
+@dataclass(frozen=True)
 class AgentContextCompactingEvent(Event):
     type: Literal['agent.context.compacting']
     data: models.ATPAgentContextCompacting
@@ -215,7 +220,7 @@ class BillingCredit_ExhaustedEvent(Event):
     type: Literal['billing.credit_exhausted']
     data: models.ATPBillingCredit_Exhausted
 
-KnownEvent = Union[PingEvent, ChatTitleUpdatedEvent, TurnStartedEvent, TurnCompletedEvent, TurnCancelledEvent, TurnFailedEvent, TurnAnonymizationStartedEvent, TurnAnonymizationFinishedEvent, TurnDictionaryDeltaEvent, TurnSteeredEvent, AgentStartedEvent, AgentPlanEvent, AgentTextDeltaEvent, AgentTextDoneEvent, AgentReasoningDeltaEvent, AgentReasoningDoneEvent, AgentDelegatedEvent, AgentToolStartEvent, AgentToolDeltaEvent, AgentToolCompleteEvent, AgentToolRequestEvent, AgentToolResultEvent, AgentEscalateEvent, AgentEscalationResultEvent, AgentArtifactEvent, AgentContextCompactingEvent, AgentContextCompactedEvent, AgentDoneEvent, AgentFailedEvent, ApprovalRequestEvent, ApprovalResponseEvent, ApprovalExpireEvent, TaskStartedEvent, TaskEventEvent, TaskCompletedEvent, TaskFailedEvent, TaskCancelledEvent, ChatDeliveryQueuedEvent, ChatDeliveryDeliveredEvent, ChatCronWakeupEvent, BillingLimit_ReachedEvent, BillingCredit_ExhaustedEvent]
+KnownEvent = Union[PingEvent, ChatTitleUpdatedEvent, TurnStartedEvent, TurnCompletedEvent, TurnCancelledEvent, TurnFailedEvent, TurnAnonymizationStartedEvent, TurnAnonymizationFinishedEvent, TurnDictionaryDeltaEvent, TurnSteeredEvent, AgentStartedEvent, AgentPlanEvent, AgentTextDeltaEvent, AgentTextDoneEvent, AgentReasoningDeltaEvent, AgentReasoningDoneEvent, AgentDelegatedEvent, AgentToolStartEvent, AgentToolDeltaEvent, AgentToolCompleteEvent, AgentToolRequestEvent, AgentToolResultEvent, AgentEscalateEvent, AgentEscalationResultEvent, AgentArtifactEvent, AgentArtifactMutationEvent, AgentContextCompactingEvent, AgentContextCompactedEvent, AgentDoneEvent, AgentFailedEvent, ApprovalRequestEvent, ApprovalResponseEvent, ApprovalExpireEvent, TaskStartedEvent, TaskEventEvent, TaskCompletedEvent, TaskFailedEvent, TaskCancelledEvent, ChatDeliveryQueuedEvent, ChatDeliveryDeliveredEvent, ChatCronWakeupEvent, BillingLimit_ReachedEvent, BillingCredit_ExhaustedEvent]
 EVENT_TYPES = {
     'ping': PingEvent,
     'chat.title.updated': ChatTitleUpdatedEvent,
@@ -242,6 +247,7 @@ EVENT_TYPES = {
     'agent.escalate': AgentEscalateEvent,
     'agent.escalation.result': AgentEscalationResultEvent,
     'agent.artifact': AgentArtifactEvent,
+    'agent.artifact.mutation': AgentArtifactMutationEvent,
     'agent.context.compacting': AgentContextCompactingEvent,
     'agent.context.compacted': AgentContextCompactedEvent,
     'agent.done': AgentDoneEvent,

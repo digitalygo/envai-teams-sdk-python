@@ -110,20 +110,47 @@ class ReplayGapError(ProtocolError):
         super().__init__(f"Missing sequence range {expected}..{received - 1}")
 
 
+_STATUS_CLASSES = {
+    401: AuthenticationError,
+    402: PaymentRequiredError,
+    403: AccessDeniedError,
+    404: NotFoundError,
+    409: ConflictError,
+    422: ValidationError,
+    429: RateLimitError,
+}
+
+
+def status_error(
+    status: int,
+    *,
+    type: str = "http_error",
+    message: str | None = None,
+    request_id: str | None = None,
+) -> EnvaiError:
+    """Classify a failed answer from its HTTP status alone.
+
+    No returned field selects the class and no returned code, message or details
+    reach the caller. The untrusted ``type`` may surface, and it cannot move the
+    classification.
+    """
+    cls = _STATUS_CLASSES.get(status) or (ServerError if status >= 500 else EnvaiError)
+    return cls(
+        message or f"HTTP {status}",
+        http_status=status,
+        type=type,
+        code=None,
+        details=None,
+        request_id=request_id,
+    )
+
+
 def from_response(status: int, payload: Any, request_id: str | None) -> EnvaiError:
     error = payload.get("error", {}) if isinstance(payload, dict) else {}
     if not isinstance(error, dict):
         error = {}
     kind = error.get("type", "http_error")
-    cls = {
-        401: AuthenticationError,
-        402: PaymentRequiredError,
-        403: AccessDeniedError,
-        404: NotFoundError,
-        409: ConflictError,
-        422: ValidationError,
-        429: RateLimitError,
-    }.get(status) or (
+    cls = _STATUS_CLASSES.get(status) or (
         ProviderError
         if kind == "provider_error"
         else FileError

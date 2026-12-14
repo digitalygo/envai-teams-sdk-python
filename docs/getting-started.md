@@ -84,4 +84,4 @@ Reuse clients and close them with `with` / `async with`. Async clients must use 
 
 ## Verification scope
 
-The bundled contract is pinned to backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb` (93 operations). Tests use HTTP mocks, signed fixture data, and temporary local stores. They do not require Envai credentials or contact a production API. Passing tests proves the client's bundled-contract behavior; verify your deployment URL, access, team configuration, and available capabilities separately.
+The bundled contract is pinned to backend commit `942e61b745914617d2c146ace2a4b311850729f7` (93 operations). Tests use HTTP mocks, signed fixture data, and temporary local stores. They do not require Envai credentials or contact a production API. Passing tests proves the client's bundled-contract behavior; verify your deployment URL, access, team configuration, and available capabilities separately.

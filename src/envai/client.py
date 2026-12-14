@@ -51,10 +51,68 @@ def _task_identity(task: models.DetachedTaskSnapshot, task_id: str) -> None:
         raise ProtocolError("Task lookup returned a different task")
 
 
-def _independent_identity(task: models.DetachedTaskSnapshot, chat_id: str, task_id: str) -> None:
-    _task_identity(task, task_id)
-    if task.origin_turn_id != "" or task.target_chat_id != chat_id:
+def _job_snapshot(raw: dict[str, Any]) -> models.DetachedTaskSnapshot:
+    """Apply the contract schema once the waiter has accepted the snapshot."""
+    from ._schema import validate
+
+    validate({"$ref": "#/components/schemas/DetachedTaskSnapshot"}, raw)
+    return models.DetachedTaskSnapshot.model_validate(raw)
+
+
+def _job_status(raw: dict[str, Any]) -> models.DetachedTaskSnapshot:
+    """Only running and the three production terminal statuses are accepted."""
+    if raw.get("status") != "running" and raw.get("status") not in TASK_TERMINAL_STATES:
+        raise ProtocolError("unknown task status")
+    return _job_snapshot(raw)
+
+
+def _independent_snapshot(raw: dict[str, Any], chat_id: str, task_id: str) -> models.DetachedTaskSnapshot:
+    """An independent job must confirm task, execution chat and an empty origin."""
+    if (
+        raw.get("task_id") != task_id
+        or raw.get("target_chat_id") != chat_id
+        or ("origin_turn_id" in raw and raw["origin_turn_id"] != "")
+    ):
         raise ProtocolError("Independent job snapshot changed execution identity")
+    if "origin_turn_id" not in raw:
+        raise ProtocolError("origin_turn_id must be present and empty")
+    return _job_status(raw)
+
+
+def _delegated_snapshot(
+    raw: dict[str, Any], task_id: str, receipt: models.TeamDelegationReceipt,
+    origin_turn_id: str | None,
+) -> models.DetachedTaskSnapshot:
+    """Require a delegated origin even when the caller only has the receipt."""
+    origin = raw.get("origin_turn_id")
+    if (
+        raw.get("task_id") != task_id
+        or ("target_chat_id" in raw and raw["target_chat_id"] != receipt.target_chat_id)
+        or not origin
+        or (origin_turn_id is not None and origin != origin_turn_id)
+    ):
+        raise ProtocolError("Task snapshot changed delegated job identity")
+    return _job_status(raw)
+
+
+def _late_read(options: RequestOptions) -> None:
+    """A read that completes after the deadline or after a cancellation is not an outcome.
+
+    The deadline and the caller cancellation own the result: a terminal snapshot
+    that arrives late is never accepted and no remote cancellation is sent.
+    """
+    check_cancel(options)
+
+
+def _job_interval(poll_interval: float, deadline: float, options: RequestOptions,
+                  cancel: threading.Event | None) -> None:
+    """Wait between safe reads; a deadline or cancellation ends the wait locally."""
+    wait = min(poll_interval, max(0, deadline - time.monotonic()))
+    if cancel is not None:
+        cancel.wait(wait)
+    else:
+        time.sleep(wait)
+    check_cancel(options)
 
 
 def _safe_replay(events: list[Event], turn_id: str) -> list[Event]:
@@ -118,11 +176,25 @@ class ChatsService(generated.ChatsService):
                 time.sleep(min(poll_interval, max(0, deadline - time.monotonic())))
         raise TransportError("Task wait timed out; outcome remains unknown")
 
+    def _read_job_task(self, chat_id: str, task_id: str, *, gate: str,
+                       request_options: RequestOptions) -> dict[str, Any]:
+        """Read the raw snapshot under the capability this waiter already negotiated."""
+        return self._client._request(
+            "getDetachedTask",
+            path_params={"chat_id": chat_id, "task_id": task_id},
+            query={}, headers={}, request_options=request_options, negotiated_gate=gate,
+        )
+
     def wait_for_independent_job(
         self, chat_id: str, task_id: str, *, timeout: float = 120,
         poll_interval: float = 1, cancel: threading.Event | None = None,
     ) -> models.DetachedTaskSnapshot:
-        """Read final job output; keep this chat's client-tool SSE open separately."""
+        """Read final job output; keep this chat's client-tool SSE open separately.
+
+        The dedicated read negotiates independent_jobs only and never requires
+        detached_background. A deadline or a caller cancellation leaves the
+        outcome unknown and never sends a remote cancellation.
+        """
         _poll_bounds(timeout, poll_interval)
         if not self._client.native_tasks:
             raise CompatibilityError("Independent jobs require native_tasks=True")
@@ -131,15 +203,43 @@ class ChatsService(generated.ChatsService):
         if "independent_jobs" not in self._client.capabilities.get(request_options=options).features:
             raise CompatibilityError("Server does not advertise independent_jobs")
         while True:
-            task = self.get_task(chat_id, task_id, request_options=options)
-            _independent_identity(task, chat_id, task_id)
+            raw = self._read_job_task(chat_id, task_id, gate="independent_jobs", request_options=options)
+            _late_read(options)
+            task = _independent_snapshot(raw, chat_id, task_id)
             if task.status in TASK_TERMINAL_STATES:
                 return task
-            if cancel is not None:
-                cancel.wait(min(poll_interval, max(0, deadline-time.monotonic())))
-                check_cancel(options)
-            else:
-                time.sleep(min(poll_interval, max(0, deadline-time.monotonic())))
+            _job_interval(poll_interval, deadline, options, cancel)
+
+    def resume_delegated_job(
+        self, chat_id: str, task_id: str, *, receipt: models.TeamDelegationReceipt,
+        origin_turn_id: str | None = None, timeout: float = 120, poll_interval: float = 1,
+        cancel: threading.Event | None = None,
+    ) -> models.DetachedTaskSnapshot:
+        """Wait for an already admitted delegated job without resubmitting anything.
+
+        The receipt is the authority for the delegated target chat, so an omitted
+        snapshot target cannot contradict it while a conflicting one is an identity
+        failure. A nonempty origin is required and must match ``origin_turn_id``
+        when supplied.
+        """
+        _poll_bounds(timeout, poll_interval)
+        if not self._client.native_tasks:
+            raise CompatibilityError("Delegation orchestration requires native_tasks=True")
+        if receipt.task_id != task_id:
+            raise ValueError("Delegation receipt does not match the requested task")
+        deadline = time.monotonic() + timeout
+        options = RequestOptions(deadline=deadline, cancel=cancel)
+        capabilities = self._client.capabilities.get(request_options=options)
+        _require_job_lifecycle(capabilities)
+        while True:
+            raw = self._read_job_task(
+                chat_id, task_id, gate="delegated_job_lifecycle", request_options=options
+            )
+            _late_read(options)
+            task = _delegated_snapshot(raw, task_id, receipt, origin_turn_id)
+            if task.status in TASK_TERMINAL_STATES:
+                return task
+            _job_interval(poll_interval, deadline, options, cancel)
 
     def events(self, chat_id: str, **options: Any) -> EventStream:
         return EventStream(self._client, chat_id, **options)
@@ -280,6 +380,15 @@ class AsyncChatsService(generated.AsyncChatsService):
                     return task
                 await poll_sleep(poll_interval, options)
 
+    async def _read_job_task(self, chat_id: str, task_id: str, *, gate: str,
+                             request_options: RequestOptions) -> dict[str, Any]:
+        """Read the raw snapshot under the capability this waiter already negotiated."""
+        return await self._client._request(
+            "getDetachedTask",
+            path_params={"chat_id": chat_id, "task_id": task_id},
+            query={}, headers={}, request_options=request_options, negotiated_gate=gate,
+        )
+
     async def wait_for_independent_job(
         self, chat_id: str, task_id: str, *, timeout: float = 120,
         poll_interval: float = 1, cancel: threading.Event | None = None,
@@ -289,15 +398,41 @@ class AsyncChatsService(generated.AsyncChatsService):
         if not self._client.native_tasks:
             raise CompatibilityError("Independent jobs require native_tasks=True")
         options = RequestOptions(deadline=time.monotonic()+timeout, cancel=cancel)
-        async with asyncio.timeout(timeout):
-            if "independent_jobs" not in (await self._client.capabilities.get(request_options=options)).features:
-                raise CompatibilityError("Server does not advertise independent_jobs")
-            while True:
-                task = await self.get_task(chat_id, task_id, request_options=options)
-                _independent_identity(task, chat_id, task_id)
-                if task.status in TASK_TERMINAL_STATES:
-                    return task
-                await poll_sleep(poll_interval, options)
+        if "independent_jobs" not in (await self._client.capabilities.get(request_options=options)).features:
+            raise CompatibilityError("Server does not advertise independent_jobs")
+        while True:
+            raw = await self._read_job_task(
+                chat_id, task_id, gate="independent_jobs", request_options=options
+            )
+            _late_read(options)
+            task = _independent_snapshot(raw, chat_id, task_id)
+            if task.status in TASK_TERMINAL_STATES:
+                return task
+            await poll_sleep(poll_interval, options)
+
+    async def resume_delegated_job(
+        self, chat_id: str, task_id: str, *, receipt: models.TeamDelegationReceipt,
+        origin_turn_id: str | None = None, timeout: float = 120, poll_interval: float = 1,
+        cancel: threading.Event | None = None,
+    ) -> models.DetachedTaskSnapshot:
+        """Wait for an already admitted delegated job without resubmitting anything."""
+        _poll_bounds(timeout, poll_interval)
+        if not self._client.native_tasks:
+            raise CompatibilityError("Delegation orchestration requires native_tasks=True")
+        if receipt.task_id != task_id:
+            raise ValueError("Delegation receipt does not match the requested task")
+        options = RequestOptions(deadline=time.monotonic()+timeout, cancel=cancel)
+        capabilities = await self._client.capabilities.get(request_options=options)
+        _require_job_lifecycle(capabilities)
+        while True:
+            raw = await self._read_job_task(
+                chat_id, task_id, gate="delegated_job_lifecycle", request_options=options
+            )
+            _late_read(options)
+            task = _delegated_snapshot(raw, task_id, receipt, origin_turn_id)
+            if task.status in TASK_TERMINAL_STATES:
+                return task
+            await poll_sleep(poll_interval, options)
 
     def events(self, chat_id: str, **options: Any) -> AsyncEventStream:
         return AsyncEventStream(self._client, chat_id, **options)

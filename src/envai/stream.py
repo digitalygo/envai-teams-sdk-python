@@ -12,7 +12,7 @@ from urllib.parse import quote
 import httpx
 
 from ._schema import strict_json
-from ._transport import delay
+from ._transport import TransportBase, delay
 from .errors import (
     CancelledError,
     CompatibilityError,
@@ -172,9 +172,12 @@ class StreamState:
 
     def _status(self, response: httpx.Response):
         self._retry_after = response.headers.get("retry-after")
-        if response.status_code in (404, 426):
-            raise CompatibilityError("Server cannot provide the selected ATP replay contract")
         if response.status_code != 200:
+            envelope = self.client._error_envelope(response)
+            if response.status_code in (404, 426) and not TransportBase._known_product_answer(
+                response.status_code, envelope
+            ):
+                raise CompatibilityError("Server cannot provide the selected ATP replay contract")
             try:
                 payload = strict_json(response.content)
             except (ValueError, UnicodeError):

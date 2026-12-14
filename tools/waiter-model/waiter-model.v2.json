@@ -1,0 +1,660 @@
+{
+  "model_id": "envai-teams-waiter-lifecycle",
+  "model_version": "1.2.0",
+  "checker_version": "envai-waiter-model-checker/1.1.0",
+  "description": "Finite-state model of the two Envai Teams job waiters (independent job and delegated job) observed through GET /atp/v3/chats/{chat_id}/tasks/{task_id}. The model covers capability negotiation, polling, terminal observation, identity validation, timeout and caller cancellation. Revision 1.2.0 adds the shared case independent.timeout.terminal_after_deadline, a terminal snapshot that arrives after the waiter deadline: the deadline owns the outcome and the late snapshot must not become a terminal result.",
+  "server_pin": "942e61b745914617d2c146ace2a4b311850729f7",
+  "reproducible_command": "python3 waiter_model_check.py --model waiter-model.v2.json --check --negative",
+  "bounds": {
+    "max_states": 60000,
+    "max_depth": 10,
+    "max_polls": 3,
+    "rationale": "Three polls bound the polling loop while keeping every terminal, identity and failure observation reachable; the state bound is a safety net, not a semantic limit."
+  },
+  "domains": {
+    "mode": [
+      "independent",
+      "delegated"
+    ],
+    "capability_advertised": [
+      true,
+      false
+    ],
+    "origin_known": [
+      true,
+      false
+    ]
+  },
+  "required_features": {
+    "independent": "independent_jobs",
+    "delegated": "delegated_job_lifecycle"
+  },
+  "observations": [
+    {
+      "id": "running_ok",
+      "status": "running",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_completed",
+        "delegated.poll.target_match"
+      ]
+    },
+    {
+      "id": "completed_ok",
+      "status": "completed",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_completed",
+        "delegated.poll.target_match"
+      ]
+    },
+    {
+      "id": "failed_ok",
+      "status": "failed",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_failed"
+      ]
+    },
+    {
+      "id": "cancelled_ok",
+      "status": "cancelled",
+      "identity": "ok",
+      "cases": [
+        "independent.poll.running_to_cancelled"
+      ]
+    },
+    {
+      "id": "task_mismatch",
+      "status": "completed",
+      "identity": "task_mismatch",
+      "cases": [
+        "independent.mismatch.task_id"
+      ]
+    },
+    {
+      "id": "target_conflict",
+      "status": "completed",
+      "identity": "target_conflict",
+      "cases": [
+        "independent.mismatch.target_chat",
+        "delegated.poll.target_conflict"
+      ]
+    },
+    {
+      "id": "target_omitted",
+      "status": "completed",
+      "identity": "target_omitted",
+      "cases": [
+        "independent.mismatch.target_chat_omitted",
+        "delegated.poll.target_omitted"
+      ],
+      "note": "The same observation is an identity failure for the independent waiter and an accepted answer for the delegated waiter."
+    },
+    {
+      "id": "origin_omitted",
+      "status": "completed",
+      "identity": "origin_omitted",
+      "cases": [
+        "independent.mismatch.origin_omitted"
+      ]
+    },
+    {
+      "id": "origin_empty",
+      "status": "completed",
+      "identity": "origin_empty",
+      "cases": [
+        "independent.poll.running_to_completed",
+        "independent.poll.running_to_failed",
+        "independent.poll.running_to_cancelled"
+      ]
+    },
+    {
+      "id": "origin_nonempty_matching",
+      "status": "completed",
+      "identity": "origin_nonempty_matching",
+      "cases": [
+        "independent.mismatch.origin_present",
+        "delegated.poll.target_match"
+      ]
+    },
+    {
+      "id": "origin_conflict",
+      "status": "completed",
+      "identity": "origin_conflict",
+      "cases": [
+        "independent.mismatch.origin_present",
+        "delegated.poll.origin_mismatch",
+        "delegated.poll.resume_without_request"
+      ]
+    },
+    {
+      "id": "task_unknown",
+      "status": "unknown",
+      "identity": "ok",
+      "cases": [
+        "independent.task_unknown"
+      ]
+    },
+    {
+      "id": "status_blocked",
+      "status": "blocked",
+      "identity": "ok",
+      "cases": [
+        "independent.status_outside_production"
+      ]
+    }
+  ],
+  "identity_rules": {
+    "independent": {
+      "ok": {
+        "accept": true
+      },
+      "task_mismatch": {
+        "accept": false
+      },
+      "target_conflict": {
+        "accept": false
+      },
+      "target_omitted": {
+        "accept": false
+      },
+      "origin_omitted": {
+        "accept": false
+      },
+      "origin_empty": {
+        "accept": true
+      },
+      "origin_nonempty_matching": {
+        "accept": false
+      },
+      "origin_conflict": {
+        "accept": false
+      }
+    },
+    "delegated": {
+      "ok": {
+        "accept": true
+      },
+      "task_mismatch": {
+        "accept": false
+      },
+      "target_conflict": {
+        "accept": false
+      },
+      "target_omitted": {
+        "accept": true
+      },
+      "origin_omitted": {
+        "accept": false
+      },
+      "origin_empty": {
+        "accept": false
+      },
+      "origin_nonempty_matching": {
+        "accept": true
+      },
+      "origin_conflict": {
+        "accept": false,
+        "accept_when_origin_unknown": true
+      }
+    }
+  },
+  "identity_rule_notes": {
+    "independent": "An independent job runs in the chat that started it: the task id must match, target_chat_id must be present and equal the requested chat, and origin_turn_id must be present and empty.",
+    "delegated": "A delegated job is identified by its receipt: TeamDelegationReceipt requires target_chat_id, so the receipt is the authority for the target chat. A snapshot target that conflicts with the receipt is an identity failure; a snapshot that omits target_chat_id cannot contradict the receipt and is accepted. The origin turn is checked only when the caller still holds the original delegation request.",
+    "origin_omitted": "origin_turn_id is a required field of DetachedTaskSnapshot in both modes, so an omitted origin is never equivalent to an empty origin.",
+    "target_omitted": "target_chat_id is optional in DetachedTaskSnapshot and carries omitempty at apps/execution-plane/internal/chat/detached.go:18, so a plain detached task omits it on the wire. Omission and conflict are therefore two distinct observations: omission is accepted by the delegated waiter and rejected by the independent waiter, conflict is rejected by both.",
+    "target_conflict": "A snapshot target that differs from the expected chat contradicts the receipt or the requested chat and is always an identity failure."
+  },
+  "mutant_identity_overrides": {
+    "delegated_omission_as_conflict": {
+      "delegated/target_omitted": false
+    },
+    "independent_omission_tolerated": {
+      "independent/target_omitted": true
+    }
+  },
+  "invariants": [
+    {
+      "id": "P1",
+      "kind": "state",
+      "severity": "required",
+      "title": "The waiter never cancels remotely",
+      "predicate": {
+        "var": "remote_cancel_sent",
+        "equals": false
+      },
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "delegated.timeout",
+        "delegated.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/delivery.go:31 (cancellation is a separate explicit call)"
+      ]
+    },
+    {
+      "id": "P2",
+      "kind": "state",
+      "severity": "required",
+      "title": "The waiter never resubmits a job",
+      "predicate": {
+        "var": "resubmitted",
+        "equals": false
+      },
+      "evidence_case_ids": [
+        "independent.mismatch.task_id",
+        "independent.mismatch.target_chat",
+        "independent.mismatch.origin_present",
+        "delegated.poll.target_conflict"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go:27 (a repeated request_id replays the receipt, it never starts a second job)",
+        "apps/execution-plane/internal/chat/delegation.go:36"
+      ]
+    },
+    {
+      "id": "P3",
+      "kind": "state",
+      "severity": "required",
+      "title": "A missing capability stops the waiter before the first task read",
+      "predicate": {
+        "implies": {
+          "if": {
+            "var": "capability_advertised",
+            "equals": false
+          },
+          "then": {
+            "all": [
+              {
+                "var": "polls",
+                "equals": 0
+              },
+              {
+                "var": "phase",
+                "in": [
+                  "init",
+                  "failed"
+                ]
+              },
+              {
+                "var": "error_kind",
+                "in": [
+                  "none",
+                  "compatibility"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "independent.capability.only_independent_jobs",
+        "delegated.capability.independent_waiter_refused",
+        "privacy.message.anonymize_capability_missing"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/capabilities.go:53"
+      ]
+    },
+    {
+      "id": "P4",
+      "kind": "state",
+      "severity": "required",
+      "title": "Only a production terminal status is returned as an outcome",
+      "predicate": {
+        "implies": {
+          "if": {
+            "var": "phase",
+            "equals": "returned"
+          },
+          "then": {
+            "var": "returned_status",
+            "in": [
+              "completed",
+              "failed",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "independent.poll.running_to_completed",
+        "independent.poll.running_to_failed",
+        "independent.poll.running_to_cancelled",
+        "independent.status_outside_production"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/detached.go:159 (finishTask produces completed, failed or cancelled only)",
+        "packages/contracts/openapi.yaml DetachedTaskSnapshot.status enum"
+      ]
+    },
+    {
+      "id": "P5",
+      "kind": "state",
+      "severity": "required",
+      "title": "An identity mismatch ends the wait with a protocol error",
+      "predicate": {
+        "implies": {
+          "if": {
+            "var": "last_identity_accepted",
+            "equals": false
+          },
+          "then": {
+            "all": [
+              {
+                "var": "phase",
+                "equals": "failed"
+              },
+              {
+                "var": "error_kind",
+                "equals": "protocol"
+              }
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "independent.mismatch.task_id",
+        "independent.mismatch.target_chat",
+        "independent.mismatch.target_chat_omitted",
+        "independent.mismatch.origin_present",
+        "independent.mismatch.origin_omitted",
+        "delegated.poll.target_conflict",
+        "delegated.poll.origin_mismatch"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go:51",
+        "apps/execution-plane/internal/chat/delegation.go:74",
+        "packages/contracts/openapi.yaml DetachedTaskSnapshot"
+      ]
+    },
+    {
+      "id": "P6",
+      "kind": "state",
+      "severity": "required",
+      "title": "Timeout and caller cancellation leave the outcome unknown",
+      "predicate": {
+        "implies": {
+          "if": {
+            "var": "error_kind",
+            "in": [
+              "timeout",
+              "cancelled"
+            ]
+          },
+          "then": {
+            "all": [
+              {
+                "var": "outcome",
+                "equals": "unknown"
+              },
+              {
+                "var": "remote_cancel_sent",
+                "equals": false
+              },
+              {
+                "var": "returned_status",
+                "equals": "none"
+              }
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "independent.timeout",
+        "independent.caller_cancellation",
+        "delegated.timeout",
+        "delegated.caller_cancellation",
+        "independent.timeout.terminal_after_deadline"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go (the server owns no waiter deadline)"
+      ]
+    },
+    {
+      "id": "P7",
+      "kind": "state",
+      "severity": "required",
+      "title": "task_unknown stays distinct from every terminal status",
+      "predicate": {
+        "implies": {
+          "if": {
+            "var": "task_unknown_observed",
+            "equals": true
+          },
+          "then": {
+            "all": [
+              {
+                "var": "outcome",
+                "not_equals": "terminal"
+              },
+              {
+                "var": "returned_status",
+                "equals": "none"
+              }
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "independent.task_unknown"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/delivery.go:22 (404 not_found with code task_unknown)"
+      ]
+    },
+    {
+      "id": "P8",
+      "kind": "edge",
+      "severity": "required",
+      "title": "A failed wait never polls again",
+      "pre": {
+        "var": "phase",
+        "equals": "failed"
+      },
+      "post": {
+        "compare": {
+          "left": "post.polls",
+          "op": "lte",
+          "right": "pre.polls"
+        }
+      },
+      "evidence_case_ids": [
+        "independent.mismatch.task_id",
+        "independent.timeout",
+        "delegated.poll.target_conflict",
+        "delegated.timeout",
+        "independent.timeout.terminal_after_deadline"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/gateway/delivery.go:17 (the read is idempotent; retrying a failed wait cannot change the outcome)"
+      ]
+    },
+    {
+      "id": "P9",
+      "kind": "state",
+      "severity": "required",
+      "title": "A delegated snapshot without target_chat_id is accepted and never reported as an identity failure",
+      "predicate": {
+        "implies": {
+          "if": {
+            "all": [
+              {
+                "var": "mode",
+                "equals": "delegated"
+              },
+              {
+                "var": "last_observation",
+                "equals": "target_omitted"
+              }
+            ]
+          },
+          "then": {
+            "all": [
+              {
+                "var": "last_identity_accepted",
+                "equals": true
+              },
+              {
+                "var": "error_kind",
+                "not_equals": "protocol"
+              }
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "delegated.poll.target_omitted"
+      ],
+      "production_conformance": [
+        "packages/contracts/openapi.yaml TeamDelegationReceipt requires target_chat_id",
+        "packages/contracts/openapi.yaml DetachedTaskSnapshot.target_chat_id is optional",
+        "apps/execution-plane/internal/chat/detached.go:18 (target_chat_id is omitempty)"
+      ]
+    },
+    {
+      "id": "P10",
+      "kind": "state",
+      "severity": "required",
+      "title": "An independent snapshot without target_chat_id ends the wait with a protocol error",
+      "predicate": {
+        "implies": {
+          "if": {
+            "all": [
+              {
+                "var": "mode",
+                "equals": "independent"
+              },
+              {
+                "var": "last_observation",
+                "equals": "target_omitted"
+              }
+            ]
+          },
+          "then": {
+            "all": [
+              {
+                "var": "last_identity_accepted",
+                "equals": false
+              },
+              {
+                "var": "phase",
+                "equals": "failed"
+              },
+              {
+                "var": "error_kind",
+                "equals": "protocol"
+              }
+            ]
+          }
+        }
+      },
+      "evidence_case_ids": [
+        "independent.mismatch.target_chat_omitted"
+      ],
+      "production_conformance": [
+        "apps/execution-plane/internal/chat/independent_job.go:55 (an independent job record always sets the execution chat)"
+      ]
+    }
+  ],
+  "mutants": [
+    {
+      "id": "remote_cancel_on_timeout",
+      "description": "The waiter sends cancelDetachedTask when its deadline expires.",
+      "expected_violations": [
+        "P1",
+        "P6"
+      ]
+    },
+    {
+      "id": "remote_cancel_on_cancel",
+      "description": "The waiter sends cancelDetachedTask when the caller cancels.",
+      "expected_violations": [
+        "P1",
+        "P6"
+      ]
+    },
+    {
+      "id": "resubmit_on_identity_failure",
+      "description": "The waiter resubmits the job after an identity mismatch.",
+      "expected_violations": [
+        "P2"
+      ]
+    },
+    {
+      "id": "skip_capability_gate",
+      "description": "The waiter reads the task without negotiating the capability.",
+      "expected_violations": [
+        "P3"
+      ]
+    },
+    {
+      "id": "blocked_as_terminal",
+      "description": "The waiter returns a status outside the production terminal set as an outcome.",
+      "expected_violations": [
+        "P4"
+      ]
+    },
+    {
+      "id": "task_unknown_as_cancelled",
+      "description": "The waiter maps 404 task_unknown to a cancelled outcome.",
+      "expected_violations": [
+        "P7"
+      ]
+    },
+    {
+      "id": "continue_after_identity_failure",
+      "description": "The waiter keeps polling after an identity mismatch.",
+      "expected_violations": [
+        "P5"
+      ]
+    },
+    {
+      "id": "timeout_reports_terminal",
+      "description": "The waiter reports a terminal outcome after its deadline expired.",
+      "expected_violations": [
+        "P6"
+      ]
+    },
+    {
+      "id": "retry_after_timeout",
+      "description": "The waiter polls again after a timeout.",
+      "expected_violations": [
+        "P8"
+      ]
+    },
+    {
+      "id": "delegated_omission_as_conflict",
+      "description": "The delegated waiter treats an omitted snapshot target as a conflict with the receipt.",
+      "expected_violations": [
+        "P9"
+      ]
+    },
+    {
+      "id": "independent_omission_tolerated",
+      "description": "The independent waiter tolerates an omitted snapshot target instead of confirming the execution chat.",
+      "expected_violations": [
+        "P10"
+      ]
+    }
+  ],
+  "distribution": {
+    "plan": "Copy waiter_model_check.py and waiter-model.v2.json byte-identically into each of the four SDK repositories and run them from the repository copy.",
+    "targets": {
+      "go": "tools/waiter-model/",
+      "python": "tools/waiter-model/",
+      "typescript": "tools/waiter-model/",
+      "php": "tools/waiter-model/"
+    },
+    "requirements": [
+      "The sha256 of both files must equal the values recorded in evidence/accepted-SHA256SUMS.",
+      "No third-party dependency and no network access: Python standard library only.",
+      "The checker must be run with the repository copy, not with the evidence copy, and its exit status must be reported.",
+      "Any change to the model or the checker requires a new model_version and a new evidence digest."
+    ]
+  }
+}

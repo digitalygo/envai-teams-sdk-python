@@ -245,7 +245,7 @@ turn; it does not infer permission to execute unrelated turns.
 ## Development and contract provenance
 
 The bundled contract3 HTTP and ATP contracts include strict immutable numeric ATP2 replay schemas. Default clients select contract3 and fail closed against older servers. See [migration](docs/migration-contract3.md) and [Wiki V1](docs/wiki.md).
-`tests/fixtures/contract3-provenance.json` records the six current shared contract snapshots, pinned to backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb` of `digitalygo/envai-teams`. The immutable baseline `tests/fixtures/provenance.json` separately records two historical byte-exact snapshots
+`tests/fixtures/contract3-provenance.json` records the six current shared contract snapshots, pinned to backend commit `942e61b745914617d2c146ace2a4b311850729f7` of `digitalygo/envai-teams`. The immutable baseline `tests/fixtures/provenance.json` separately records two historical byte-exact snapshots
 from five SDK-authored fixtures. Guards verify the source commit/path, byte count,
 SHA-256, and Git blob identity. Public guides are SDK documentation rather than
 copied contract files. Building or reading the SDK does not require access to a
@@ -275,7 +275,7 @@ See [chat attachments](docs/chat-attachments.md) for upload, conversion, retry a
 ## Native background tasks and delegated jobs
 
 Canonical schemas and byte provenance are pinned to backend commit
-`6b5c4f776d67b10b819a60c6295c6b5889017afb` of `digitalygo/envai-teams`. Earlier
+`942e61b745914617d2c146ace2a4b311850729f7` of `digitalygo/envai-teams`. Earlier
 native-task reviews targeted Envai server `964c11fe72887329e8d06c2afb483442d643b290`;
 that commit is historical and no longer the pin.
 
@@ -433,7 +433,7 @@ run them in a deployment/startup worker for async applications.
 
 ### Independent jobs and finite choices
 
-The native surface is pinned to backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb`. Native extensions remain opt-in and default to disabled. Capability discovery is read-only; admission requires `independent_jobs`, choice classification requires `finite_choice_classification`, and delivery without an origin requires `originless_deliveries`. Explicit `strict_model: true` also requires `strict_model`.
+The native surface is pinned to backend commit `942e61b745914617d2c146ace2a4b311850729f7`. Native extensions remain opt-in and default to disabled. Capability discovery is read-only; admission requires `independent_jobs`, choice classification requires `finite_choice_classification`, and delivery without an origin requires `originless_deliveries`. Explicit `strict_model: true` also requires `strict_model`.
 
 Independent jobs start without a parent turn. Their receipt identifies the initial coordinator; final task `output` and `result_turn_id` identify the completed job. Task snapshots keep the required `origin_turn_id` key with the empty string for independent jobs. Missing origin is invalid. Keep the execution chat’s native SSE subscription and client-tool runner alive while waiting; polling helpers do not execute tools.
 
@@ -455,6 +455,12 @@ selected = client.chats.classify_choice(chat_id, body={
 ```
 
 `AsyncEnvaiClient` exposes the same methods with `await`. Delivery accepts omitted or empty `origin_turn_id` and optional `strict_model`; existing nonempty-origin delivery remains unchanged.
+
+`wait_for_independent_job` reads the task through its own `independent_jobs` negotiation: it never requires `detached_background`, it confirms the requested task, the execution chat as target and an explicitly present empty `origin_turn_id`, and it returns only `completed`, `failed` or `cancelled`. A status outside those four production values, an omitted origin or an omitted target is a protocol error. `chats.get_task` keeps its `detached_background` gate.
+
+`chats.resume_delegated_job(chat_id, task_id, receipt=receipt, origin_turn_id=None)` waits for an already admitted delegated job without resubmitting anything and without opening a target stream. It negotiates `delegated_job_lifecycle` only. The receipt is the authority for the delegated target chat, so an omitted snapshot `target_chat_id` is accepted and a conflicting one is an identity failure. The snapshot must always include a nonempty `origin_turn_id`, even when the server also advertises `independent_jobs`. If the caller supplies the original origin, the snapshot must match it. `resume_delegation` and `delegate_and_wait`, which own the target stream and the client-tool runner, are unchanged.
+
+Neither waiter sends a remote cancellation. A deadline raises `DeadlineExceeded` and a caller cancellation raises `CancelledError`; both leave the outcome unknown, and an unknown task stays the server's 404 `task_unknown` API error. The deadline and the caller cancellation own the result: every read is correlated with both before a snapshot is accepted, so a terminal snapshot that arrives after the deadline never becomes an outcome.
 
 ## API key administration
 

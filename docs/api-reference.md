@@ -24,7 +24,7 @@ Multipart inputs use HTTPX-style file tuples. Opening local files is an applicat
 
 ## Project resources
 
-New in this unreleased source (backend contract `6b5c4f776d67b10b819a60c6295c6b5889017afb`). Every method below exists on both `EnvaiClient` and `AsyncEnvaiClient` with identical names; async methods are awaited. Bodies accept the typed model or a dictionary. Omitted optional body fields are not sent; explicit `None` is sent only for nullable fields.
+New in this unreleased source (backend contract `942e61b745914617d2c146ace2a4b311850729f7`). Every method below exists on both `EnvaiClient` and `AsyncEnvaiClient` with identical names; async methods are awaited. Bodies accept the typed model or a dictionary. Omitted optional body fields are not sent; explicit `None` is sent only for nullable fields.
 
 | Group | Methods | Result |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ Workspaces, chats, agents and teams now expose immutable `project_id` ownership 
 
 Tool registrations are project-wide, not user-wide. Use `create_project_tool`, `list_project_tools`, etc., or `client.tools`. Deprecated UserTool names forward to the same project-scoped operations and do not preserve user-wide visibility. A project key determines the project; an optional project header must match the authenticated project.
 
-The exact server snapshot (backend commit `6b5c4f776d67b10b819a60c6295c6b5889017afb`) contains 148 operations. This SDK generates only the reviewed 93-operation allowlist in `scripts/sdk-operations.json`: 90 callable operations plus 3 API-key administration stubs that fail locally. Human-session, internal, financial and billing administration methods are not generated. This is not full parity with all 148 server operations.
+The exact server snapshot (backend commit `942e61b745914617d2c146ace2a4b311850729f7`) contains 148 operations. This SDK generates only the reviewed 93-operation allowlist in `scripts/sdk-operations.json`: 90 callable operations plus 3 API-key administration stubs that fail locally. Human-session, internal, financial and billing administration methods are not generated. This is not full parity with all 148 server operations.
 
 ### Optional PII anonymization
 
@@ -132,15 +132,26 @@ advertises `pii_anonymization`. Set `anonymize=True` per message (default off) o
 `chats.send_message` via its request body, or use the keyword on
 `chats.send_and_stream` and `chats.send_and_wait`. An accepted protected send
 must return HTTP 202 and `anonymize: true`, otherwise the client reports a
-compatibility failure and never resends unprotected. Native original file
-attachments cannot be combined with a protected send. The optional
-`dictionary` seed is a mapping of canonical placeholders to strings; a
-nonempty seed requires `anonymize=True`.
+compatibility failure and never resends unprotected. A protected send that also
+carries attachment IDs requires `chat_attachments` and an explicitly advertised
+protected attachment resolver on the same advertisement
+(`chat_attachment_protected_text`, `chat_attachment_ocr_pii` or
+`chat_attachment_direct_text_pii`); those resolvers gate the turn and are never
+upload modes. Without one the SDK refuses after the capability read and never
+sends the message unprotected, and an accepted protected turn that does not
+confirm `anonymize: true` stays an uncertain mutation that is never retried.
+The optional `dictionary` seed is a mapping of canonical placeholders to
+strings; a nonempty seed requires `anonymize=True` and is refused locally
+before any request, including the capability read, so no dictionary value ever
+reaches the wire.
 
 `chats.recover_dictionary(chat_id)` reads the persisted dictionary;
 `chats.recover_dictionary(chat_id, turn_id=turn_id)` reads the scoped turn
 delta. The SDK requires a no-store response for the requested chat and, where
-applicable, turn. Results are sensitive: do not log, persist, or reveal
+applicable, turn. A failed privacy read is classified from its HTTP status
+alone: no returned field decides the classification, and no returned code,
+message or details reach the caller, so a 404 is never decoded as an empty
+dictionary. Results are sensitive: do not log, persist, or reveal
 dictionary values without application authorization. The ATP event classes
 include typed anonymization start/finish and dictionary delta events, and
 terminal events carry optional protection status and dictionary metadata.

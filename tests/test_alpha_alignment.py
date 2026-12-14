@@ -101,3 +101,42 @@ async def test_images_configuration_failure_preserves_code(client_type):
         assert [req.method for req in calls] == ["POST"]
     finally:
         await close(client)
+
+
+@pytest.mark.parametrize("client_type", [EnvaiClient, AsyncEnvaiClient])
+@pytest.mark.parametrize("status,error,expected", [
+    # Pinned product and resource answers surface as API errors.
+    (426, {"type": "chat_attachments_unavailable", "code": "chat_attachments_unavailable"},
+     "api"),
+    (404, {"type": "not_found", "code": "task_unknown"}, "api"),
+    (404, {"type": "not_found"}, "api"),
+    # Every other identity keeps the strict contract rejection.
+    (426, {"type": "unknown_state"}, "compatibility"),
+    (404, {"type": "unknown_state"}, "compatibility"),
+    (404, {"type": "not_found", "code": "unsupported_contract_version"}, "compatibility"),
+    (404, None, "compatibility"),
+])
+async def test_only_pinned_product_answers_leave_the_contract_classification(
+    client_type, status, error, expected,
+):
+    """A 404 or 426 surfaces as an API error only for a known pinned identity."""
+    from envai.errors import CompatibilityError, EnvaiError
+
+    body = {"error": error} if error is not None else {"detail": "no envelope"}
+
+    def handler(request):
+        assert request.url.path.endswith("/tasks/task")
+        return httpx.Response(status, json=body)
+
+    client = client_type("secret", native_tasks=True, transport=negotiated_transport(handler))
+    try:
+        if expected == "compatibility":
+            with pytest.raises(CompatibilityError):
+                await resolve(client.chats.get_task("chat", "task"))
+        else:
+            with pytest.raises(EnvaiError) as failure:
+                await resolve(client.chats.get_task("chat", "task"))
+            assert not isinstance(failure.value, CompatibilityError)
+            assert failure.value.http_status == status
+    finally:
+        await close(client)

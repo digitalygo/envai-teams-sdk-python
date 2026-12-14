@@ -267,21 +267,45 @@ def test_ambiguous_output_never_retries(tool_event):
     c.close()
 
 
-def test_sync_deadline_cooperative(tool_event):
-    started = threading.Event()
+def test_sync_deadline_cooperative(tool_event, monkeypatch):
+    from types import SimpleNamespace
+
+    now = 0.0
+    timers = []
+    cancelled = []
+
+    class ManualTimer(threading.Timer):
+        def start(self):
+            timers.append(self)
 
     def handler(args, ctx):
-        started.set()
-        ctx.cancelled.wait(1)
+        nonlocal now
         ctx.check_cancelled()
+        # Advance to the runner's scheduled expiry only after handler admission.
+        (timer,) = timers
+        now += timer.interval
+        if not timer.finished.is_set():
+            timer.function()
+        try:
+            ctx.check_cancelled()
+        except TimeoutError:
+            cancelled.append(ctx.cancelled.is_set())
+            raise
 
     c, r, s, sent = setup_sync(tool_event, handler, timeout=0.2)
-    r.consume(tool_event)
-    assert started.wait(1)
-    r.wait()
-    assert not sent and s.get(r.scope, r.chat_id, tool_event.data.call_id).status == "ambiguous"
-    r.close()
-    c.close()
+    monkeypatch.setattr("envai.tools.time", SimpleNamespace(monotonic=lambda: now))
+    monkeypatch.setattr(
+        "envai.tools.threading", SimpleNamespace(Event=threading.Event, Timer=ManualTimer)
+    )
+    try:
+        r.consume(tool_event)
+        r.wait()
+        assert now == pytest.approx(0.2 * (1 - r.timeout_margin))
+        assert cancelled == [True]
+        assert not sent and s.get(r.scope, r.chat_id, tool_event.data.call_id).status == "ambiguous"
+    finally:
+        r.close()
+        c.close()
 
 
 async def setup_async(tool_event, handler=None, schema=None, timeout=120, fetch=None, http=None):

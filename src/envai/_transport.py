@@ -28,7 +28,43 @@ from .errors import (
     UnsupportedOperationError,
     ValidationError,
     from_response,
+    status_error,
 )
+
+CONTRACT_CODES = frozenset(("unsupported_contract_version", "contract_upgrade_required"))
+#: Product and resource answers the pinned server produces on 404 and 426. Only
+#: these identities may surface as an API error instead of a contract rejection;
+#: every other 404 or 426 answer keeps the strict compatibility classification.
+PRODUCT_RESOURCE_ERRORS = frozenset(
+    (
+        "chat_attachments_unavailable",  # 426 attachment handling disabled
+        "task_unknown",  # 404 unknown or evicted detached task
+        "not_found",  # 404 unknown chat, dictionary, tool call or occurrence
+    )
+)
+PRODUCT_RESOURCE_STATUSES = frozenset((404, 426))
+#: Resolvers the pinned gateway advertises only when the matching protected
+#: attachment resolver is configured. They gate a protected turn, never an upload.
+PROTECTED_ATTACHMENT_RESOLVERS = frozenset(
+    (
+        "chat_attachment_protected_text",
+        "chat_attachment_ocr_pii",
+        "chat_attachment_direct_text_pii",
+    )
+)
+#: The capability an explicit protected_text upload requires in addition to the
+#: native upload gates; the pinned server guide requires it before sending the mode.
+PROTECTED_UPLOAD_FEATURE = "chat_attachment_protected_text"
+#: Fixed diagnostics of a protected turn. Nothing the server returns, no returned
+#: header and no previous exception reaches the caller on these paths.
+PROTECTED_MESSAGE_FAILURE = "Protected message was not accepted"
+PROTECTED_CAPABILITY_FAILURE = "Protected message capability read could not be verified"
+PROTECTED_ACCEPTANCE_FAILURE = "Protected message acceptance could not be verified"
+PROTECTED_UPLOAD_FAILURE = "Protected attachment upload was not confirmed"
+#: Fixed diagnostic of a request that never produced a usable answer. On a
+#: private operation it is raised outside the handler that caught the underlying
+#: failure, so no request, no returned value and no previous exception is kept.
+REQUEST_FAILURE = "HTTP transport failed; a mutation may have been accepted"
 
 
 @dataclass(frozen=True)
@@ -94,11 +130,18 @@ def delay(policy: RetryPolicy, attempt: int, retry_after: str | None = None) -> 
     return random.uniform(0, min(policy.max_delay, policy.base_delay * 2**attempt))
 
 
-def check_cancel(options: RequestOptions | None) -> None:
+def _stop_error(options: RequestOptions | None) -> CancelledError | DeadlineExceeded | None:
+    # Request handlers must raise outside the except block to avoid chaining private data.
     if options and options.cancel and options.cancel.is_set():
-        raise CancelledError("Request cancelled locally")
+        return CancelledError("Request cancelled locally")
     if options and options.deadline is not None and time.monotonic() >= options.deadline:
-        raise DeadlineExceeded("Operation deadline expired; outcome remains unknown")
+        return DeadlineExceeded("Operation deadline expired; outcome remains unknown")
+    return None
+
+
+def check_cancel(options: RequestOptions | None) -> None:
+    if (error := _stop_error(options)) is not None:
+        raise error
 
 
 def _remaining(options: RequestOptions | None, timeout: Any) -> Any:
@@ -207,6 +250,80 @@ class TransportBase:
         return self._contract_version
 
     @staticmethod
+    def _error_envelope(response: httpx.Response) -> dict[str, Any] | None:
+        """Readable server error envelope, or None when the answer carries none."""
+        try:
+            payload = strict_json(response.content)
+        except (ValueError, UnicodeError):
+            return None
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if not isinstance(error, dict):
+            return None
+        if not isinstance(error.get("type"), str) and not isinstance(error.get("code"), str):
+            return None
+        return error
+
+    @staticmethod
+    def _error_identities(envelope: dict[str, Any] | None) -> frozenset[str]:
+        """The returned error identities of a readable server envelope."""
+        if not envelope:
+            return frozenset()
+        return frozenset(
+            value for value in (envelope.get("code"), envelope.get("type")) if isinstance(value, str)
+        )
+
+    @classmethod
+    def _known_product_answer(cls, status: int, envelope: dict[str, Any] | None) -> bool:
+        """True only for a pinned product or resource answer on 404 or 426."""
+        identities = cls._error_identities(envelope)
+        return (
+            status in PRODUCT_RESOURCE_STATUSES
+            and bool(identities & PRODUCT_RESOURCE_ERRORS)
+            and not (identities & CONTRACT_CODES)
+        )
+
+    def _response_gate(self, op: dict[str, Any], response: httpx.Response) -> None:
+        """Surface a contract rejection or a known pinned server answer before decoding.
+
+        A 404 or 426 answer surfaces as an API error only when it carries the
+        identity of a pinned product or resource answer. An envelope-less answer,
+        a contract code and every unknown identity keep the strict contract
+        rejection, so the compatibility classification is never broadened.
+        """
+        version = op.get("contract_version")
+        status = response.status_code
+        if 200 <= status < 300:
+            if version is not None:
+                self._acknowledge(
+                    response,
+                    version,
+                    native=self.native_tasks and op.get("path", "").startswith("/atp/v3/"),
+                )
+            return
+        envelope = self._error_envelope(response)
+        contract_code = bool(self._error_identities(envelope) & CONTRACT_CODES)
+        if not self._known_product_answer(status, envelope):
+            if status == 426 or (
+                version == 3
+                and status == 404
+                and (
+                    op.get("operation") == "getCapabilities"
+                    or (
+                        op.get("path", "").startswith("/atp/v3/")
+                        and response.headers.get_list("X-Envai-Contract-Version") != ["3"]
+                    )
+                )
+            ):
+                raise CompatibilityError("Server does not support the selected contract")
+            if version is not None and contract_code:
+                raise CompatibilityError("Server rejected the selected contract")
+        try:
+            payload = strict_json(response.content)
+        except (ValueError, UnicodeError):
+            payload = None
+        raise from_response(status, payload, response.headers.get("x-request-id"))
+
+    @staticmethod
     def _negotiated(operation: str) -> bool:
         op = OPERATIONS[operation]
         return (
@@ -249,6 +366,7 @@ class TransportBase:
         files: Any = None,
         data: dict[str, Any] | None = None,
         request_options: RequestOptions | None = None,
+        negotiated_gate: str | None = None,
     ):
         check_cancel(request_options)
         op = dict(OPERATIONS[operation])
@@ -281,6 +399,10 @@ class TransportBase:
         ):
             raise CompatibilityError("Legacy contract 2 is read-only and cannot access Wiki V1")
         op["operation"] = operation
+        # A job waiter that already negotiated its own capability reads the task
+        # snapshot under that gate instead of the generic detached_background one.
+        op["negotiated_gate"] = negotiated_gate
+        op["independent_jobs"] = negotiated_gate == "independent_jobs"
         op["contract_version"] = self.contract_version if negotiated else None
         path = op["path"]
         if operation.endswith("Legacy") and self.contract_version != 2:
@@ -383,7 +505,21 @@ class TransportBase:
             if operation in ("uploadWikiSource", "uploadChatAttachment"):
                 from .wiki import _validate_upload
 
-                _validate_upload(files)
+                # Every ordered part is validated before any wire, and the part
+                # this validation accepted, not the caller's sequence, is sent.
+                files = _validate_upload(files)
+                if isinstance(data, dict) and "file" in data:
+                    raise ValueError("Multipart data must not repeat the file part")
+            if operation == "uploadChatAttachment":
+                if data is not None and not isinstance(data, dict):
+                    raise ValueError("Multipart data must be a dictionary")
+                # The contract owns the upload mode enum and forbids extra parts.
+                validate(op["request"], {"file": "attachment", **(data or {})}, request=True)
+                # The exact validated mode is retained for the capability gate and
+                # the response echo; a private copy of it is what gets transmitted.
+                mode = (data or {}).get("mode")
+                data = {"mode": mode} if mode is not None else None
+                op["upload_mode"] = mode
             kwargs["files"], kwargs["data"] = files, data
         attachment_ids = (
             (kwargs.get("json") or {}).get("attachment_ids", [])
@@ -397,13 +533,17 @@ class TransportBase:
             message_body = kwargs["json"]
             protected = message_body.get("anonymize") is True
             dictionary = message_body.get("dictionary", {})
+            # A dictionary value is never transmitted when the caller did not
+            # affirm anonymize: the refusal happens before any wire, including the
+            # capability preflight.
             if dictionary and not protected:
-                raise ValidationError("A dictionary seed requires anonymize=True")
+                raise ValidationError("A dictionary requires anonymize=true")
             if sum(len(value) for value in dictionary.values()) > 1_048_576:
                 raise ValidationError("The dictionary seed exceeds the total character limit")
-            if protected and attachment_ids:
-                raise ValidationError("Protected messages do not accept native original attachments")
             op["protected_message"] = protected
+            # A protected turn with attachments needs an advertised protected
+            # attachment resolver; it is never downgraded to an unprotected send.
+            op["protected_attachments"] = bool(protected and attachment_ids)
         if operation == "recoverChatDictionary":
             op["requested_turn_id"] = query.get("turn_id")
         op["body"] = kwargs.get("json", {})
@@ -443,11 +583,15 @@ class TransportBase:
         for feature in required:
             if feature not in features:
                 raise CompatibilityError("Server does not advertise " + feature)
+        if op.get("protected_attachments") and not (PROTECTED_ATTACHMENT_RESOLVERS & set(features)):
+            raise CompatibilityError("Server does not advertise a protected attachment resolver")
         if operation == "uploadChatAttachment":
             if "chat_attachments" not in features:
                 raise CompatibilityError("Server does not advertise chat_attachments")
             if "chat_attachment_originals" not in features:
                 raise CompatibilityError("Server does not advertise chat_attachment_originals")
+            if op.get("upload_mode") == "protected_text" and PROTECTED_UPLOAD_FEATURE not in features:
+                raise CompatibilityError("Server does not advertise " + PROTECTED_UPLOAD_FEATURE)
         elif (
             "ChatAttachment" in operation or op.get("attachment_ids")
         ) and "chat_attachments" not in features:
@@ -457,22 +601,105 @@ class TransportBase:
 
     @classmethod
     def _requires_preflight(cls, operation: str, op: dict[str, Any]) -> bool:
+        if op.get("negotiated_gate"):
+            return False
         return (op["method"] != "GET" and cls._negotiated(operation)) or operation in (
             "getDetachedTask", "recoverChatDictionary"
         )
 
-    def _decode(self, op: dict[str, Any], response: httpx.Response) -> Any:
+    @staticmethod
+    def _private_send(op: dict[str, Any]) -> bool:
+        """True when the operation carries a private payload or a private answer.
+
+        A protected turn, an explicit protected_text upload and the private
+        dictionary read all qualify. An underlying failure of such a send still
+        holds the request, with its Authorization header and its private body,
+        so no exception raised by httpx may reach the caller.
+        """
+        return bool(
+            op.get("protected_message")
+            or op.get("upload_mode") == "protected_text"
+            or op.get("operation") == "recoverChatDictionary"
+        )
+
+    @staticmethod
+    def _capability_read_failure(exc: BaseException) -> BaseException:
+        """The fixed diagnostic of a failed capability read on a private operation.
+
+        A returned answer is classified from its HTTP status alone; a transport
+        failure keeps its own class and still carries no previous exception.
+        """
+        status = getattr(exc, "http_status", None)
+        if type(status) is int:
+            return status_error(status, message=PROTECTED_CAPABILITY_FAILURE)
+        if isinstance(exc, TransportError):
+            return TransportError("Protected message capability read failed")
+        return CompatibilityError(PROTECTED_CAPABILITY_FAILURE)
+
+    def _decode_protected_message(self, op: dict[str, Any], response: httpx.Response) -> Any:
+        """Decode a protected turn into a fixed, status-only outcome.
+
+        The payload is already on the wire, so nothing the server returns may
+        reach the caller: no returned error field, no returned header and no
+        previous exception. The classification comes from the status alone and
+        the acceptance stays as strict as for any other protected turn.
+        """
+        status = response.status_code
+        failure: BaseException = CompatibilityError(PROTECTED_ACCEPTANCE_FAILURE)
+        if not 200 <= status < 300:
+            failure = (
+                CompatibilityError("Server does not support the selected contract")
+                if status == 426
+                else status_error(status, message=PROTECTED_MESSAGE_FAILURE)
+            )
+        else:
+            try:
+                return self._decode_response(op, response)
+            except Exception:
+                pass  # the fixed diagnostic below is raised without the previous chain
+        raise failure from None
+
+    def _decode_protected_upload(self, op: dict[str, Any], response: httpx.Response) -> Any:
+        """Confirm an explicit protected_text upload by its exact mode echo.
+
+        A refused upload stays the server's API error and is never retried or
+        downgraded. An accepted answer that does not echo ``protected_text``
+        is an unconfirmed upload, not a native one.
+        """
+        if not 200 <= response.status_code < 300:
+            return self._decode_response(op, response)
+        failure: BaseException = CompatibilityError(PROTECTED_UPLOAD_FAILURE)
         try:
+            uploaded = self._decode_response(op, response)
+        except Exception:
+            pass  # the fixed diagnostic below is raised without the previous chain
+        else:
+            if getattr(uploaded, "mode", None) == "protected_text":
+                return uploaded
+        raise failure from None
+
+    def _decode(self, op: dict[str, Any], response: httpx.Response) -> Any:
+        if op.get("protected_message"):
+            return self._decode_protected_message(op, response)
+        if op.get("upload_mode") == "protected_text":
+            return self._decode_protected_upload(op, response)
+        failure: BaseException | None = None
+        try:
+            if op.get("negotiated_gate") and op.get("operation") == "getDetachedTask":
+                return self._decode_task_snapshot(op, response)
             if op.get("operation") == "recoverChatDictionary":
-                # Never surface gateway-provided error messages or dictionary payloads in errors.
-                if response.status_code == 404:
-                    version = response.headers.get_list("X-Envai-Contract-Version")
-                    if version != ["3"]:
-                        raise CompatibilityError("Dictionary recovery requires contract 3")
+                # A private privacy read fails closed from the HTTP status alone:
+                # no returned field decides the classification and no returned
+                # code, message, details or dictionary payload reaches the caller.
                 if not 200 <= response.status_code < 300:
                     if response.status_code == 426:
                         raise CompatibilityError("Dictionary recovery requires contract 3")
-                    raise from_response(response.status_code, None, None)
+                    # The private error body and no returned header are read here,
+                    # so no returned value, not even its type, can reach the caller.
+                    raise status_error(
+                        response.status_code,
+                        message="Dictionary recovery failed",
+                    )
                 if response.status_code != 200 or "no-store" not in {
                     directive.strip().lower()
                     for value in response.headers.get_list("Cache-Control")
@@ -482,45 +709,38 @@ class TransportBase:
             return self._decode_response(op, response)
         except ProtocolError as exc:
             if op.get("operation") == "recoverChatDictionary":
-                raise CompatibilityError("Dictionary recovery response is unavailable or malformed") from None
-            if op.get("protected_message"):
-                raise CompatibilityError("Protected message acceptance could not be verified") from None
-            if op.get("operation") == "getCapabilities":
+                # The previous exception carries the raw private payload, so the
+                # fixed diagnostic is raised outside this handler: neither the
+                # payload nor the previous exception can reach the caller.
+                failure = CompatibilityError(
+                    "Dictionary recovery response is unavailable or malformed"
+                )
+            elif op.get("operation") == "getCapabilities":
                 raise CompatibilityError(
                     "Server capabilities do not establish the selected contract"
                 ) from exc
-            raise
+            else:
+                raise
+        if failure is not None:
+            raise failure
+        raise AssertionError("unreachable")
+
+    def _decode_task_snapshot(self, op: dict[str, Any], response: httpx.Response) -> dict[str, Any]:
+        """Return the raw snapshot so a job waiter reports the precise violation."""
+        self._response_gate(op, response)
+        try:
+            value = strict_json(response.content)
+        except (ValueError, UnicodeError) as exc:
+            raise ProtocolError("Response is not valid JSON", raw=response.content) from exc
+        if not isinstance(value, dict):
+            raise ProtocolError("Task snapshot is not a JSON object", raw=value)
+        return value
 
     def _decode_response(self, op: dict[str, Any], response: httpx.Response) -> Any:
+        import copy
+
         version = op.get("contract_version")
-        if response.status_code == 426 or (
-            version == 3
-            and response.status_code == 404
-            and (
-                op.get("operation") == "getCapabilities"
-                or (
-                    op.get("path", "").startswith("/atp/v3/")
-                    and response.headers.get_list("X-Envai-Contract-Version") != ["3"]
-                )
-            )
-        ):
-            raise CompatibilityError("Server does not support the selected contract")
-        if not 200 <= response.status_code < 300:
-            try:
-                payload = strict_json(response.content)
-            except (ValueError, UnicodeError):
-                payload = None
-            if (
-                version is not None
-                and isinstance(payload, dict)
-                and isinstance(payload.get("error"), dict)
-                and payload["error"].get("code")
-                in ("unsupported_contract_version", "contract_upgrade_required")
-            ):
-                raise CompatibilityError("Server rejected the selected contract")
-            raise from_response(response.status_code, payload, response.headers.get("x-request-id"))
-        if version is not None:
-            self._acknowledge(response, version, native=self.native_tasks and op.get("path", "").startswith("/atp/v3/"))
+        self._response_gate(op, response)
         if op["response"] is None:
             return None
         if op["response_type"] == "bytes":
@@ -536,11 +756,13 @@ class TransportBase:
         if version == 2:
             if op.get("operation") in ("getCompletion", "listCompletions"):
                 validate_legacy_costs(value)
-            schema = (
-                {"$ref": "#/components/schemas/Capabilities"}
-                if op.get("operation") in ("getCapabilities", "getCapabilitiesLegacy")
-                else op["response"]
-            )
+            schema = op["response"]
+            if op.get("operation") in ("getCapabilities", "getCapabilitiesLegacy"):
+                # Additive families and features are accepted exactly as in contract 3;
+                # the protocol version and every other legacy field stay strict.
+                schema = copy.deepcopy(LEGACY_OPENAPI["components"]["schemas"]["Capabilities"])
+                for key in ("families", "features"):
+                    schema["properties"][key]["items"].pop("enum", None)
             legacy = {"components": LEGACY_OPENAPI["components"], **schema}
             if next(
                 Draft202012Validator(legacy, format_checker=FormatChecker()).iter_errors(value),
@@ -551,8 +773,6 @@ class TransportBase:
                 )
         else:
             if op.get("operation") == "getCapabilities":
-                import copy
-
                 from ._schema import OPENAPI
 
                 schema = copy.deepcopy(OPENAPI["components"]["schemas"]["Capabilities"])
@@ -647,25 +867,63 @@ class TransportBase:
 class SyncTransport(TransportBase):
     _http: httpx.Client
 
+    def _read_capabilities(self, op: dict[str, Any], options: RequestOptions | None) -> Any:
+        """Read the advertisement a mutation negotiates against.
+
+        A private operation reads it before its payload is on the wire and still
+        surfaces only a fixed, status-only diagnostic: no returned field, no
+        returned header and no previous exception reach the caller.
+        """
+        if not self._private_send(op):
+            return self._request(
+                "getCapabilities", path_params={}, query={}, headers={}, request_options=options
+            )
+        failure: BaseException = CompatibilityError(PROTECTED_CAPABILITY_FAILURE)
+        try:
+            return self._request(
+                "getCapabilities", path_params={}, query={}, headers={}, request_options=options
+            )
+        except (CancelledError, DeadlineExceeded):
+            raise
+        except Exception as exc:
+            failure = self._capability_read_failure(exc)
+        # Raised outside the handler so the previous exception is not chained.
+        raise failure from None
+
     def _request(self, operation: str, **kwargs: Any) -> Any:
         options = kwargs.get("request_options")
         op, url, request = self._prepare(operation, **kwargs)
         if self._requires_preflight(operation, op):
-            capabilities = self._request(
-                "getCapabilities", path_params={}, query={}, headers={}, request_options=options
-            )
+            capabilities = self._read_capabilities(op, options)
             self._capability_preflight(operation, op, capabilities)
+        private = self._private_send(op)
         for attempt in range(self.retry.max_retries + 1):
             check_cancel(options)
             request["timeout"] = _remaining(options, request["timeout"])
+            failure: BaseException | None = None
             try:
                 response = self._http.request(op["method"], url, **request)
-            except httpx.TransportError as exc:
-                if op["method"] != "GET" or attempt == self.retry.max_retries:
-                    raise TransportError(
-                        "HTTP transport failed; a mutation may have been accepted"
-                    ) from exc
-                wait = delay(self.retry, attempt)
+            except httpx.RequestError as exc:
+                if (stop := _stop_error(options)) is not None:
+                    failure = stop
+                elif not isinstance(exc, httpx.TransportError):
+                    # A request failure that is not a transport failure, such as
+                    # an answer that cannot be decoded, still holds the request:
+                    # its Authorization header and its private body.
+                    if not private:
+                        raise  # an ordinary unprotected failure stays unchanged
+                    # A private send keeps no previous exception: the fixed
+                    # diagnostic below is raised outside this handler.
+                    failure = TransportError(REQUEST_FAILURE)
+                elif op["method"] != "GET" or attempt == self.retry.max_retries:
+                    if private:
+                        # A private send keeps no previous exception: the fixed
+                        # diagnostic below is raised outside this handler.
+                        failure = TransportError(REQUEST_FAILURE)
+                    else:
+                        raise TransportError(REQUEST_FAILURE) from exc
+                else:
+                    wait = delay(self.retry, attempt)
             else:
                 if (
                     op["method"] != "GET"
@@ -675,6 +933,8 @@ class SyncTransport(TransportBase):
                     check_cancel(options)
                     return self._decode(op, response)
                 wait = delay(self.retry, attempt, response.headers.get("retry-after"))
+            if failure is not None:
+                raise failure
             check_cancel(options)
             if options and options.deadline is not None:
                 wait = min(wait, max(0, options.deadline - time.monotonic()))
@@ -709,25 +969,63 @@ class AsyncTransport(TransportBase):
                 task.cancel()
             await asyncio.gather(task, return_exceptions=True)
 
+    async def _read_capabilities(self, op: dict[str, Any], options: RequestOptions | None) -> Any:
+        """Read the advertisement a mutation negotiates against.
+
+        A private operation reads it before its payload is on the wire and still
+        surfaces only a fixed, status-only diagnostic: no returned field, no
+        returned header and no previous exception reach the caller.
+        """
+        if not self._private_send(op):
+            return await self._request(
+                "getCapabilities", path_params={}, query={}, headers={}, request_options=options
+            )
+        failure: BaseException = CompatibilityError(PROTECTED_CAPABILITY_FAILURE)
+        try:
+            return await self._request(
+                "getCapabilities", path_params={}, query={}, headers={}, request_options=options
+            )
+        except (CancelledError, DeadlineExceeded):
+            raise
+        except Exception as exc:
+            failure = self._capability_read_failure(exc)
+        # Raised outside the handler so the previous exception is not chained.
+        raise failure from None
+
     async def _request(self, operation: str, **kwargs: Any) -> Any:
         options = kwargs.get("request_options")
         op, url, request = self._prepare(operation, **kwargs)
         if self._requires_preflight(operation, op):
-            capabilities = await self._request(
-                "getCapabilities", path_params={}, query={}, headers={}, request_options=options
-            )
+            capabilities = await self._read_capabilities(op, options)
             self._capability_preflight(operation, op, capabilities)
+        private = self._private_send(op)
         for attempt in range(self.retry.max_retries + 1):
             check_cancel(options)
             request["timeout"] = _remaining(options, request["timeout"])
+            failure: BaseException | None = None
             try:
                 response = await self._send(op["method"], url, options, request)
-            except httpx.TransportError as exc:
-                if op["method"] != "GET" or attempt == self.retry.max_retries:
-                    raise TransportError(
-                        "HTTP transport failed; a mutation may have been accepted"
-                    ) from exc
-                wait = delay(self.retry, attempt)
+            except httpx.RequestError as exc:
+                if (stop := _stop_error(options)) is not None:
+                    failure = stop
+                elif not isinstance(exc, httpx.TransportError):
+                    # A request failure that is not a transport failure, such as
+                    # an answer that cannot be decoded, still holds the request:
+                    # its Authorization header and its private body.
+                    if not private:
+                        raise  # an ordinary unprotected failure stays unchanged
+                    # A private send keeps no previous exception: the fixed
+                    # diagnostic below is raised outside this handler.
+                    failure = TransportError(REQUEST_FAILURE)
+                elif op["method"] != "GET" or attempt == self.retry.max_retries:
+                    if private:
+                        # A private send keeps no previous exception: the fixed
+                        # diagnostic below is raised outside this handler.
+                        failure = TransportError(REQUEST_FAILURE)
+                    else:
+                        raise TransportError(REQUEST_FAILURE) from exc
+                else:
+                    wait = delay(self.retry, attempt)
             else:
                 if (
                     op["method"] != "GET"
@@ -737,6 +1035,8 @@ class AsyncTransport(TransportBase):
                     check_cancel(options)
                     return self._decode(op, response)
                 wait = delay(self.retry, attempt, response.headers.get("retry-after"))
+            if failure is not None:
+                raise failure
             check_cancel(options)
             if options and options.deadline is not None:
                 wait = min(wait, max(0, options.deadline - time.monotonic()))

@@ -10,12 +10,12 @@ ROOT = Path(__file__).parents[1]
 PINS = {'events-v2.json': (47787,
                     '88d41835f88c0cc4ad071b06ed4623882c6b64144baf312c4a095504c98cd7d6',
                     '02b13b23cd06eacd81059d1ed99e0027769d75e4'),
- 'events.json': (75752,
-                 'fd532eab27151b6cecb0c354aa3bc09a6a08b637cb653e70bf7e21acc99482b7',
-                 '5cb4131f1538353e30e54ea27d5ea0c8e3722211'),
- 'openapi.yaml': (510755,
-                  'e351ef5aa3f9a1dcf1497f3d235f9afce8430ae9017db513b9a70ab8791d9d6e',
-                  'e3321fef3e8f3f38613b9be11b0bec13fd48e8e9'),
+ 'events.json': (77165,
+                 '991c54a2a7d3a759b82bd996c43512fb15da29694e705f5fc5a500679c991a1a',
+                 '13579bb0e4c3d276c0df8b1254bef1f43e919ff4'),
+ 'openapi.yaml': (528175,
+                  '0abadb9f0e1ceb1570194fcec8eac71a7ce1678d96c682f2abd65b01afefdb4b',
+                  'cd727db3278763f604dd5b485c388136c639c3a5'),
  'smidja-native.json': (13825,
                         '035065640fa4946a2e54297b1a22c69ea736827d38765b0cdaa80a28c3058f8b',
                         '6fd7074e23381d8875fc6e0b3aef4df99ab6297d'),
@@ -31,7 +31,7 @@ def test_current_contract_sources_are_exact_and_separate_from_legacy():
     manifest = json.loads((ROOT / "tests/fixtures/contract3-provenance.json").read_text())
     assert manifest["repository"] == "digitalygo/envai-teams"
     assert manifest["source_state"] == "immutable_backend_commit"
-    assert manifest["commit"] == "6b5c4f776d67b10b819a60c6295c6b5889017afb"
+    assert manifest["commit"] == "942e61b745914617d2c146ace2a4b311850729f7"
     assert manifest["contract_version"] == 3 and manifest["operations"] == 93
     assert manifest["server_operations"] == 148
     assert len(PINS) == 6

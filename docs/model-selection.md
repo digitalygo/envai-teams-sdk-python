@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Configuration](getting-started.md) · [API reference](api-reference.md) · [Streaming](streaming.md) · [Chat attachments](chat-attachments.md)
 
-This is unreleased source, verified with offline tests and fake providers only. The bundled contracts are fixed at `digitalygo/envai-teams` commit `6b5c4f776d67b10b819a60c6295c6b5889017afb`. That is a source pin, not a claim about any deployed server.
+This is unreleased source, verified with offline tests and fake providers only. The bundled contracts are fixed at `digitalygo/envai-teams` commit `942e61b745914617d2c146ace2a4b311850729f7`. That is a source pin, not a claim about any deployed server.
 
 ## Usage
 
