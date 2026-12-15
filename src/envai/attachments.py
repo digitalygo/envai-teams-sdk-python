@@ -5,12 +5,24 @@ import math
 import mimetypes
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from . import _generated as generated
 from ._transport import RequestOptions, check_cancel, poll_sleep
 from .models import ChatAttachment
 from .wiki import _upload
+
+AttachmentMode = Literal["native", "protected_text"]
+ATTACHMENT_MODES: tuple[str, ...] = ("native", "protected_text")
+
+
+def _mode_part(mode: AttachmentMode | None) -> dict[str, Any] | None:
+    """Omission stays the native default; only the contract's two modes are typed."""
+    if mode is None:
+        return None
+    if not isinstance(mode, str) or mode not in ATTACHMENT_MODES:
+        raise ValueError("Attachment mode must be native or protected_text")
+    return {"mode": mode}
 
 
 def _bounds(timeout: float, interval: float) -> None:
@@ -47,14 +59,17 @@ class AttachmentsService(generated.AttachmentsService):
         path: str | Path,
         *,
         idempotency_key: str,
+        mode: AttachmentMode | None = None,
         request_options: RequestOptions | None = None,
     ) -> ChatAttachment:
+        """Upload one native original; ``mode`` omitted keeps the native default."""
         check_cancel(request_options)
         with _upload(path) as file:
             return self.upload(
                 workspace_id,
                 chat_id,
                 files=_file_part(path, file),
+                data=_mode_part(mode),
                 idempotency_key=idempotency_key,
                 request_options=request_options,
             )
@@ -103,14 +118,17 @@ class AsyncAttachmentsService(generated.AsyncAttachmentsService):
         path: str | Path,
         *,
         idempotency_key: str,
+        mode: AttachmentMode | None = None,
         request_options: RequestOptions | None = None,
     ) -> ChatAttachment:
+        """Upload one native original; ``mode`` omitted keeps the native default."""
         check_cancel(request_options)
         with _upload(path) as file:
             return await self.upload(
                 workspace_id,
                 chat_id,
                 files=_file_part(path, file),
+                data=_mode_part(mode),
                 idempotency_key=idempotency_key,
                 request_options=request_options,
             )

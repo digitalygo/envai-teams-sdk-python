@@ -975,29 +975,65 @@ class InternalDispatchResponse(Model):
     data: dict[str, Any]
 
 
-class InternalAttachmentResolveRequest(Model):
-    project_id: str
-    api_key_id: str
-    workspace_id: str
-    chat_id: str
-    message: str
-    idempotency_key: str
-    attachment_ids: list[str]
+class InternalAttachmentOcrPollRequest(Model):
+    input_id: str
+    attachment_id: str
+    revision: int
+    sha256: str
+    bytes: int
+    purpose: Literal['ocr_text']
+    turn_id: str
+    claim_token: str
+    fence: int
 
 
 class InternalAttachmentResolveResource(Model):
-    data: InternalAttachmentResolveResourceData
+    data: Union[InternalAttachmentResolveLegacyData, InternalAttachmentOcrPollData]
 
 
-class InternalAttachmentResolveResourceData(Model):
-    project_id: str
-    api_key_id: str
-    input_id: str
-    turn_id: str
+class InternalAttachmentResolveLegacyData(Model):
+    project_id: Union[str, None] = Field(default=None)
+    api_key_id: Union[str, None] = Field(default=None)
+    input_id: Union[str, None] = Field(default=None)
+    turn_id: Union[str, None] = Field(default=None)
+    message: Union[str, None] = Field(default=None)
+    prepared_input: Union[str, None] = Field(default=None)
+    anonymize: Union[bool, None] = Field(default=None)
+    native_tasks: Union[bool, None] = Field(default=None)
+    strict_model: Union[bool, None] = Field(default=None)
+    model: Union[Union[str, None], None] = Field(default=None)
+    mode: Union[Literal['protected_text', 'direct_text'], None] = Field(default=None)
+    manifest: Union[list[InternalAttachmentManifest], None] = Field(default=None)
+    accepted: Union[bool, None] = Field(default=None)
+    attachment_id: Union[str, None] = Field(default=None)
+    original_name: Union[str, None] = Field(default=None)
+    mime_type: Union[str, None] = Field(default=None)
+    revision: Union[int, None] = Field(default=None)
+    sha256: Union[str, None] = Field(default=None)
+    bytes: Union[int, None] = Field(default=None)
+    data_base64: Union[str, None] = Field(default=None)
+
+
+class InternalAttachmentOcrPollData0(Model):
+    status: Union[Literal['pending'], None] = Field(default=None)
+
+
+class InternalAttachmentOcrPollData1(Model):
+    status: Union[Literal['ready'], None] = Field(default=None)
+
+
+class InternalAttachmentOcrPollData2(Model):
+    status: Union[Literal['failed'], None] = Field(default=None)
+
+
+class InternalAttachmentResolveError(Model):
+    error: InternalAttachmentResolveErrorError
+
+
+class InternalAttachmentResolveErrorError(Model):
+    type: str
+    code: str
     message: str
-    prepared_input: str
-    manifest: list[InternalAttachmentManifest]
-    accepted: bool
 
 
 class InternalAttachmentManifest(Model):
@@ -1006,7 +1042,13 @@ class InternalAttachmentManifest(Model):
     revision: int
     sha256: str
     bytes: int
-    conversion: AttachmentConversion
+    mime_type: Union[str, None] = Field(default=None)
+    mode: Union[Literal['native', 'protected_text', 'ocr_text', 'direct_text'], None] = Field(default=None)
+    conversion: InternalAttachmentManifestConversion
+
+
+class InternalAttachmentManifestConversion(Model):
+    status: Literal['not_required', 'completed', 'pending']
 
 
 class InternalBillingToolLimits(Model):
@@ -1201,6 +1243,7 @@ class ChatAttachment(Model):
     expires_at: str
     attached_at: Union[str, None]
     usage_cost: UsageCost
+    mode: Union[Literal['protected_text'], None] = Field(default=None)
 
 
 class ChatAttachmentDerived0(Model):
@@ -1223,6 +1266,7 @@ class ChatAttachmentCollectionData(Model):
 
 class ChatAttachmentUploadRequest(Model):
     file: str
+    mode: Union[Literal['native', 'protected_text'], None] = Field(default=None)
 
 
 class ChatMessageRequest(Model):
@@ -1230,12 +1274,28 @@ class ChatMessageRequest(Model):
     attachment_ids: Union[list[str], None] = Field(default=None)
     model: Union[str, None] = Field(default=None, strict=True)
     strict_model: Union[bool, None] = Field(default=None)
+    anonymize: Union[bool, None] = Field(default=None, strict=True)
+    dictionary: Union[dict[str, str], None] = Field(default=None, repr=False)
 
 
 class ChatMessageAccepted(Model):
     status: Literal['accepted']
     turn_id: str
     attachment_ids: Union[list[str], None] = Field(default=None)
+    anonymize: Union[Literal[True], None] = Field(default=None)
+
+
+class ChatDictionaryResponse(Model):
+    chat_id: str
+    dictionary: PIIDictionary = Field(repr=False)
+    dictionary_revision: int
+
+
+class TurnDictionaryResponse(Model):
+    chat_id: str
+    turn_id: str
+    dictionary_delta: PIIDictionary = Field(repr=False)
+    dictionary_revision: int
 
 
 class TurnAccepted(Model):
@@ -1272,6 +1332,13 @@ class OrchestratorContextItem(Model):
     kind: Literal['compacted', 'assistant']
     turn_id: Union[Union[str, None], None] = Field(default=None)
     content: str = Field(repr=False)
+    tool_calls: Union[list[OrchestratorContextItemToolCallsItem], None] = Field(default=None)
+
+
+class OrchestratorContextItemToolCallsItem(Model):
+    id: str
+    name: str
+    arguments: str
 
 
 class RestoreChatRequest(Model):
@@ -2051,10 +2118,10 @@ class ThrottleErrorError(Model):
 
 class CapabilitiesLegacy(Model):
     protocol_version: Literal[2]
-    families: list[Literal['turn', 'agent', 'chat']]
+    families: list[str]
     event_types: list[str]
     tool_kinds: list[Literal['server', 'client', 'knowledge', 'code']]
-    features: list[Literal['replay', 'fork', 'restore', 'ping', 'background_delegation', 'client_tools', 'chat_title']]
+    features: list[str]
 
 
 class ActivityDurationBucket(Model):
@@ -2251,6 +2318,9 @@ class ATPTurnCompleted(Model):
     chat_usage: ATPUsage
     chat_cost: Union[float, None]
     finish_reason: str
+    anonymize: Union[Literal[True], None] = Field(default=None)
+    dictionary_revision: Union[int, None] = Field(default=None)
+    dictionary_delta: Union[ATPDictionary, None] = Field(default=None, repr=False)
     billing: Union[ATPBillingstate, None] = Field(default=None)
     usage_cost: Union[ATPUsagecost, None] = Field(default=None)
 
@@ -2258,6 +2328,9 @@ class ATPTurnCompleted(Model):
 class ATPTurnCancelled(Model):
     turn_id: str
     reason: str
+    anonymize: Union[Literal[True], None] = Field(default=None)
+    dictionary_revision: Union[int, None] = Field(default=None)
+    dictionary_delta: Union[ATPDictionary, None] = Field(default=None, repr=False)
     usage: ATPUsage
     cost: Union[float, None]
     chat_usage: ATPUsage
@@ -2270,12 +2343,30 @@ class ATPTurnFailed(Model):
     turn_id: str
     code: str
     message: str
+    anonymize: Union[Literal[True], None] = Field(default=None)
+    dictionary_revision: Union[int, None] = Field(default=None)
+    dictionary_delta: Union[ATPDictionary, None] = Field(default=None, repr=False)
     usage: ATPUsage
     cost: Union[float, None]
     chat_usage: ATPUsage
     chat_cost: Union[float, None]
     billing: Union[ATPBillingstate, None] = Field(default=None)
     usage_cost: Union[ATPUsagecost, None] = Field(default=None)
+
+
+class ATPTurnAnonymizationStarted(Model):
+    turn_id: str
+
+
+class ATPTurnAnonymizationFinished(Model):
+    turn_id: str
+    status: Literal['succeeded', 'failed', 'cancelled']
+
+
+class ATPTurnDictionaryDelta(Model):
+    turn_id: str
+    dictionary_delta: ATPDictionary = Field(repr=False)
+    dictionary_revision: int
 
 
 class ATPTurnSteered(Model):
@@ -2350,6 +2441,13 @@ class ATPAgentToolRequestSignature(Model):
     alg: Literal['EdDSA']
     kid: str
     sig: str
+    scoped: Union[ATPAgentToolRequestSignatureScoped, None] = Field(default=None)
+
+
+class ATPAgentToolRequestSignatureScoped(Model):
+    version: Literal[1]
+    kid: str
+    sig: str
 
 
 class ATPAgentToolResult(Model):
@@ -2380,6 +2478,12 @@ class ATPAgentArtifact(Model):
     name: str
     media_type: str
     size: int
+
+
+class ATPAgentArtifactMutation(Model):
+    artifact_id: str
+    path: str
+    operation: Literal['created', 'updated', 'deleted']
 
 
 class ATPAgentContextCompacting(Model):
@@ -2601,7 +2705,11 @@ class CreateWikiSyncRunBody(Model):
     webhook_url: str
 
 WikiWebhookEvent = Union[WikiFileProcessedEvent, WikiFileDeletedEvent, WikiOperationEvent]
+InternalAttachmentResolveRequest = Union[Any, Any]
+InternalAttachmentOcrPollData = Union[InternalAttachmentOcrPollData0, InternalAttachmentOcrPollData1, InternalAttachmentOcrPollData2]
 InternalBillingNotice = Union[InternalBillingCompanyNotice, InternalBillingScopedNotice]
+DictionaryRecoveryResponse = Union[ChatDictionaryResponse, TurnDictionaryResponse]
+PIIDictionary = dict[str, str]
 WorkspaceMetadata = Union[dict[str, Any], list[Any]]
 ChatCronToolArguments = Union[ChatCronToolCreateArguments, ChatCronToolListArguments, ChatCronToolCancelArguments]
 ModelListEntry = Union[LlmModelEntry, TeamModelEntry]
@@ -2610,6 +2718,7 @@ OpenRouterArchitecture = Union[OpenRouterArchitectureValue, None]
 OpenRouterAliasTarget = Union[OpenRouterAliasTargetValue, None]
 ImageGenerationLifecycleStatus = Literal['accepted', 'submitted', 'queued', 'processing', 'succeeded', 'failed', 'cancelled']
 ProviderWebhookPayload = dict[str, Any]
+ATPDictionary = dict[str, str]
 ATPToolkind = Literal['server', 'client', 'knowledge', 'code']
 ATPPing = dict[str, Any]
 
@@ -2749,10 +2858,16 @@ ProjectLogCollectionMeta.model_rebuild()
 InternalWikiDispatchRequest.model_rebuild()
 InternalWikiDispatchRequestActor.model_rebuild()
 InternalDispatchResponse.model_rebuild()
-InternalAttachmentResolveRequest.model_rebuild()
+InternalAttachmentOcrPollRequest.model_rebuild()
 InternalAttachmentResolveResource.model_rebuild()
-InternalAttachmentResolveResourceData.model_rebuild()
+InternalAttachmentResolveLegacyData.model_rebuild()
+InternalAttachmentOcrPollData0.model_rebuild()
+InternalAttachmentOcrPollData1.model_rebuild()
+InternalAttachmentOcrPollData2.model_rebuild()
+InternalAttachmentResolveError.model_rebuild()
+InternalAttachmentResolveErrorError.model_rebuild()
 InternalAttachmentManifest.model_rebuild()
+InternalAttachmentManifestConversion.model_rebuild()
 InternalBillingToolLimits.model_rebuild()
 InternalBillingLlmRates.model_rebuild()
 InternalBillingReservation.model_rebuild()
@@ -2786,6 +2901,8 @@ ChatAttachmentCollectionData.model_rebuild()
 ChatAttachmentUploadRequest.model_rebuild()
 ChatMessageRequest.model_rebuild()
 ChatMessageAccepted.model_rebuild()
+ChatDictionaryResponse.model_rebuild()
+TurnDictionaryResponse.model_rebuild()
 TurnAccepted.model_rebuild()
 ToolOutputRequest.model_rebuild()
 ApprovalRequest.model_rebuild()
@@ -2793,6 +2910,7 @@ SteerRequest.model_rebuild()
 ForkChatRequest.model_rebuild()
 ChatForked.model_rebuild()
 OrchestratorContextItem.model_rebuild()
+OrchestratorContextItemToolCallsItem.model_rebuild()
 RestoreChatRequest.model_rebuild()
 RestoreChatAccepted.model_rebuild()
 Capabilities.model_rebuild()
@@ -2920,6 +3038,9 @@ ATPTurnStarted.model_rebuild()
 ATPTurnCompleted.model_rebuild()
 ATPTurnCancelled.model_rebuild()
 ATPTurnFailed.model_rebuild()
+ATPTurnAnonymizationStarted.model_rebuild()
+ATPTurnAnonymizationFinished.model_rebuild()
+ATPTurnDictionaryDelta.model_rebuild()
 ATPTurnSteered.model_rebuild()
 ATPAgentStarted.model_rebuild()
 ATPAgentPlan.model_rebuild()
@@ -2933,10 +3054,12 @@ ATPAgentToolDelta.model_rebuild()
 ATPAgentToolComplete.model_rebuild()
 ATPAgentToolRequest.model_rebuild()
 ATPAgentToolRequestSignature.model_rebuild()
+ATPAgentToolRequestSignatureScoped.model_rebuild()
 ATPAgentToolResult.model_rebuild()
 ATPAgentEscalate.model_rebuild()
 ATPAgentEscalationResult.model_rebuild()
 ATPAgentArtifact.model_rebuild()
+ATPAgentArtifactMutation.model_rebuild()
 ATPAgentContextCompacting.model_rebuild()
 ATPAgentContextCompacted.model_rebuild()
 ATPAgentDone.model_rebuild()

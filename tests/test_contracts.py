@@ -102,7 +102,7 @@ def test_derived_operation_inventory_matches_pinned_source():
         }
         for name, operation in OPERATIONS.items()
     ]
-    assert len(current) == 92
+    assert len(current) == 93
     assert current == [
         {
             "id": op["operationId"],

@@ -14,6 +14,8 @@ Always close a generator when stopping early (`close` or `aclose`), and use clie
 
 `client.chats.events(chat_id, after=0, max_reconnects=5, max_duration=None, cancel=None, max_frame_bytes=2097152)` gives explicit control. A stream has one reader and exposes `last_seq`, `live`, and `reconnects`. The parser handles fragmented SSE and validates the full ATP envelope and known payloads.
 
+Typed event payloads include `agent.artifact.mutation` for `created`, `updated` and `deleted`. A `task.event` wrapper keeps its outer `task_id` and `origin_turn_id`; `event.inner_event()` returns the inner event as an `InnerEvent` with `type`, `typed` and `payload`. A known inner type is validated against its contract payload schema and hydrated, while an unknown additive inner type stays verbatim and untyped. An unknown envelope type still decodes as `UnknownEvent` with its data unchanged, and the stream continues.
+
 `ping` uses sequence zero and does not advance the cursor. Duplicates are suppressed; an observable upward gap attempts replay once, then raises `ReplayGapError` if still unresolved. Reconnects are bounded and cancellable; fatal authentication/protocol errors stop immediately. Save a durable application checkpoint only after your processing commits. The diagnostic cursor alone does not make your side effects transactional.
 
 Sync cancellation uses a `threading.Event` and is checked during reads/backoff; idle reads are bounded by `stream_read_timeout`. Async cancellation also follows normal task cancellation. Closing a stream stops local work only. To cancel a remote turn, explicitly call `client.chats.cancel(chat_id)` and observe `turn.cancelled`.

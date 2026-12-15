@@ -24,11 +24,23 @@ def _validate_processing(processing: str) -> None:
         raise ValueError("Wiki source processing must be convert or original")
 
 
-def _validate_upload(files: Any) -> None:
-    values = dict(files)
-    if set(values) != {"file"}:
+def _validate_upload(files: Any) -> list[tuple[str, Any]]:
+    """Validate every ordered part and return the single part to transmit.
+
+    The public primitives accept an ordered sequence of parts. Collapsing that
+    sequence into a dictionary would validate only the last same-named part
+    while the original sequence is what gets transmitted, so a repeated or
+    unknown part is refused here and the caller sends exactly this part.
+    """
+    entries = list(files.items()) if isinstance(files, dict) else list(files)
+    if len(entries) != 1:
         raise ValueError("Wiki upload requires exactly one file")
-    value = values["file"]
+    try:
+        name, value = entries[0]
+    except (TypeError, ValueError):
+        raise ValueError("Upload parts must be name and value pairs") from None
+    if not isinstance(name, str) or name != "file":
+        raise ValueError("Wiki upload requires exactly one file")
     content = value[1] if isinstance(value, tuple) else value
     if isinstance(content, (bytes, str)):
         size = len(content.encode() if isinstance(content, str) else content)
@@ -42,6 +54,7 @@ def _validate_upload(files: Any) -> None:
             raise ValueError("Upload needs bytes or a seekable binary file") from exc
     if size > MAX_SOURCE_BYTES:
         raise ValueError("Wiki original exceeds 1,000,000,000 bytes")
+    return [("file", value)]
 
 
 def _upload(path: str | Path):

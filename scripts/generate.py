@@ -77,7 +77,9 @@ def annotation(schema, name):
         return NAMES[("event:" if "/$defs/" in schema["$ref"] else "") + key]
     if "const" in schema:
         return f"Literal[{schema['const']!r}]"
-    if name in ("CapabilitiesFeaturesItem", "CapabilitiesFamiliesItem"):
+    # families and features are positive discovery lists, never parser allowlists.
+    if name in ("CapabilitiesFeaturesItem", "CapabilitiesFamiliesItem",
+                "CapabilitiesLegacyFeaturesItem", "CapabilitiesLegacyFamiliesItem"):
         return "str"
     if "enum" in schema:
         return "Literal[" + ", ".join(repr(x) for x in schema["enum"]) + "]"
@@ -114,9 +116,9 @@ def annotation(schema, name):
                         ann = f"Union[{ann}, None]"
                     if field(key) != key:
                         args.append("alias=" + repr(key))
-                    if name == "ChatMessageRequest" and key == "model":
+                    if name == "ChatMessageRequest" and key in ("model", "anonymize"):
                         args.append("strict=True")
-                    if key in ("token", "signature", "output", "args", "content", "prompt"):
+                    if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta"):
                         args.append("repr=False")
                     default = (" = Field(" + ", ".join(args) + ")") if args else ""
                     lines.append(f"    {field(key)}: {ann}{default}")
@@ -284,6 +286,7 @@ GROUPS = {
         "update": "updateChat",
         "delete": "deleteChat",
         "send_message": "sendChatMessage",
+        "recover_dictionary": "recoverChatDictionary",
         "cancel": "cancelChatTurn",
         "steer": "steerChatTurn",
         "submit_tool_output": "resolveChatTool",

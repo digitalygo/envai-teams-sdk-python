@@ -25,6 +25,7 @@ from envai.errors import (
     EnvaiError,
     NotFoundError,
     ProtocolError,
+    ServerError,
     ToolVerificationError,
     TransportError,
 )
@@ -33,8 +34,14 @@ from envai.errors import (
 @pytest.mark.parametrize("async_", [False, True])
 @pytest.mark.parametrize("mode", ["fresh", "duplicate-running", "resume", "completed", "failed", "cancelled", "unknown", "submission-error", "identity", "receipt", "signature", "eof"])
 async def test_delegation_lifecycle(async_, mode, tmp_path):
-    submitted, stopped = threading.Event(), threading.Event()
-    effects, requests = [], []
+    stopped = threading.Event()
+    submitted = asyncio.Event() if async_ else threading.Event()
+    # Lifecycle cases assert outcomes, not elapsed time. Bound stalled jobs without
+    # making signed dispatch and SQLite compete with a short deadline under coverage.
+    timeout = 30
+    submission_error = mode == "submission-error"
+    completes_after_output = mode in ("fresh", "duplicate-running", "resume")
+    effects, requests, snapshots = [], [], []
     initial = [copy.deepcopy(FIX["task_request"]), copy.deepcopy(FIX["ping"])]
     if mode == "eof":
         initial = [copy.deepcopy(FIX["ping"])]
@@ -51,10 +58,8 @@ async def test_delegation_lifecycle(async_, mode, tmp_path):
         def __iter__(self):
             for event in initial:
                 yield wire([event])
-            if mode == "eof":
-                return
-            while not stopped.wait(0.002):
-                yield wire([FIX["ping"]])
+            if mode != "eof":
+                stopped.wait(timeout)
         def close(self):
             stopped.set()
     class AsyncStream(httpx.AsyncByteStream):
@@ -62,14 +67,23 @@ async def test_delegation_lifecycle(async_, mode, tmp_path):
             for event in initial:
                 yield wire([event])
                 await asyncio.sleep(0)
-            if mode == "eof":
-                return
-            while not stopped.is_set():
-                await asyncio.sleep(0.002)
-                yield wire([FIX["ping"]])
+            if mode != "eof":
+                await asyncio.Event().wait()  # Cancelled when the job closes the pump.
         async def aclose(self):
             stopped.set()
-    def http(request):
+    # The first running snapshot releases the signed replay. Hold the next read
+    # until the real runner posts output, rather than racing a loop of mock GETs.
+    def wait_for_output(request):
+        return completes_after_output and snapshots == ["running"] and "/tasks/" in request.url.path
+    async def async_http(request):
+        if wait_for_output(request):
+            await submitted.wait()  # Bounded by the job's asyncio.timeout.
+        return respond(request)
+    def sync_http(request):
+        if wait_for_output(request):
+            assert submitted.wait(timeout)
+        return respond(request)
+    def respond(request):
         requests.append(request)
         assert request.headers["X-Envai-Extensions"] == "native-tasks-v1"
         path = request.url.path
@@ -95,6 +109,7 @@ async def test_delegation_lifecycle(async_, mode, tmp_path):
             if mode == "unknown":
                 return httpx.Response(404, headers=NATIVE_ACK, json={"error":"task_unknown"})
             state = mode if mode in ("completed","failed","cancelled") else "completed" if submitted.is_set() else "running"
+            snapshots.append(state)
             return httpx.Response(200, headers=NATIVE_ACK, json={
                 "task_id": SCENARIOS["delegation_receipt"]["task_id"],
                 "origin_turn_id": FIX["request"]["turn_id"], "status":state,
@@ -108,16 +123,19 @@ async def test_delegation_lifecycle(async_, mode, tmp_path):
     async def async_handler(args,ctx):
         return handler(args,ctx)
     registry.register(FIX["request"]["data"]["tool_name"], async_handler if async_ else handler, {"type":"object"})
-    client = (AsyncEnvaiClient if async_ else EnvaiClient)("test", native_tasks=True, transport=httpx.MockTransport(http), retry=RetryPolicy(base_delay=0))
+    transport = httpx.MockTransport(async_http if async_ else sync_http)
+    client = (AsyncEnvaiClient if async_ else EnvaiClient)("test", native_tasks=True, transport=transport, retry=RetryPolicy(base_delay=0))
     request = models.TeamDelegationRequest(workspace_id="workspace", event_id="stable-id",
         origin_turn_id=FIX["request"]["turn_id"], target_chat_id=SCENARIOS["execution_chat_id"],
         prompt="same durable request", notify_origin=False)
     with SQLiteToolState(str(tmp_path / "claims.sqlite")) as store:
         async def fetch():
             return FIX["jwks"]
-        kwargs = dict(registry=registry, store=store, scope="account", timeout=2, poll_interval=0.001,
+        # A failed submission must surface between polls, without another GET.
+        kwargs = dict(registry=registry, store=store, scope="account", timeout=timeout,
+                      poll_interval=timeout if submission_error else 0.001,
                       verifier=AsyncJwksVerifier(fetch) if async_ else JwksVerifier(lambda: FIX["jwks"]))
-        expected = {"unknown":NotFoundError, "submission-error":EnvaiError, "identity":ProtocolError, "receipt":ProtocolError, "signature":ToolVerificationError, "eof":TransportError}
+        expected = {"unknown":NotFoundError, "submission-error":ServerError, "identity":ProtocolError, "receipt":ProtocolError, "signature":ToolVerificationError, "eof":TransportError}
         async def execute():
             if mode == "resume":
                 return await client.chats.resume_delegation(SCENARIOS["origin_chat_id"],
@@ -130,8 +148,19 @@ async def test_delegation_lifecycle(async_, mode, tmp_path):
             return client.chats.delegate_and_wait(SCENARIOS["origin_chat_id"], body=request, **kwargs)
         try:
             if mode in expected:
-                with pytest.raises(expected[mode]):
+                with pytest.raises(expected[mode]) as caught:
                     await execute() if async_ else execute_sync()
+                if submission_error:
+                    assert type(caught.value) is ServerError
+                    assert caught.value.http_status == 503
+                    assert [
+                        (r.method, r.url.path.rsplit("/", 1)[-1]) for r in requests
+                        if "/tasks/" in r.url.path or r.url.path.endswith(("/delegations", "/tool-output"))
+                    ] == [
+                        ("POST", "delegations"),
+                        ("GET", SCENARIOS["delegation_receipt"]["task_id"]),
+                        ("POST", "tool-output"),
+                    ]
             else:
                 result = await execute() if async_ else execute_sync()
                 assert result.output == "final job output" and result.result_turn_id == "final-synthesis"
@@ -144,6 +173,8 @@ async def test_delegation_lifecycle(async_, mode, tmp_path):
                 await client.aclose()
             else:
                 client.close()
+    if completes_after_output:
+        assert snapshots == ["running", "completed"]
     expected_effects = int(mode in ("fresh","duplicate-running","resume","submission-error"))
     assert len(effects) == expected_effects
     assert len([r for r in requests if r.url.path.endswith("/tool-output")]) == expected_effects

@@ -1,0 +1,267 @@
+{
+  "all_mutants_caught": true,
+  "canonical": {
+    "edges": 184,
+    "explored": 192,
+    "max_depth": 5,
+    "truncated": false,
+    "violations": {}
+  },
+  "canonical_ok": true,
+  "checker_version": "envai-waiter-model-checker/1.1.0",
+  "model_id": "envai-teams-waiter-lifecycle",
+  "model_sha256": "13b10c1e095d38c55c787328bb1a3eaf55384ca2a654bdcb5bec51ed2b55b017",
+  "model_version": "1.1.0",
+  "mutants": [
+    {
+      "caught": true,
+      "caught_violations": [
+        "P1",
+        "P6"
+      ],
+      "counterexample": {
+        "P1": [
+          "negotiate",
+          "poll:running_ok",
+          "poll:running_ok",
+          "poll:running_ok",
+          "timeout"
+        ],
+        "P6": [
+          "negotiate",
+          "poll:running_ok",
+          "poll:running_ok",
+          "poll:running_ok",
+          "timeout"
+        ]
+      },
+      "description": "The waiter sends cancelDetachedTask when its deadline expires.",
+      "expected_violations": [
+        "P1",
+        "P6"
+      ],
+      "explored": 192,
+      "id": "remote_cancel_on_timeout",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P1",
+        "P6"
+      ],
+      "counterexample": {
+        "P1": [
+          "negotiate",
+          "caller_cancel"
+        ],
+        "P6": [
+          "negotiate",
+          "caller_cancel"
+        ]
+      },
+      "description": "The waiter sends cancelDetachedTask when the caller cancels.",
+      "expected_violations": [
+        "P1",
+        "P6"
+      ],
+      "explored": 192,
+      "id": "remote_cancel_on_cancel",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P2"
+      ],
+      "counterexample": {
+        "P2": [
+          "negotiate",
+          "poll:task_mismatch"
+        ]
+      },
+      "description": "The waiter resubmits the job after an identity mismatch.",
+      "expected_violations": [
+        "P2"
+      ],
+      "explored": 192,
+      "id": "resubmit_on_identity_failure",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P3"
+      ],
+      "counterexample": {
+        "P3": [
+          "read_without_negotiation"
+        ]
+      },
+      "description": "The waiter reads the task without negotiating the capability.",
+      "expected_violations": [
+        "P3"
+      ],
+      "explored": 256,
+      "id": "skip_capability_gate",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P4"
+      ],
+      "counterexample": {
+        "P4": [
+          "negotiate",
+          "poll:status_blocked"
+        ]
+      },
+      "description": "The waiter returns a status outside the production terminal set as an outcome.",
+      "expected_violations": [
+        "P4"
+      ],
+      "explored": 192,
+      "id": "blocked_as_terminal",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P7"
+      ],
+      "counterexample": {
+        "P7": [
+          "negotiate",
+          "poll:task_unknown"
+        ]
+      },
+      "description": "The waiter maps 404 task_unknown to a cancelled outcome.",
+      "expected_violations": [
+        "P7"
+      ],
+      "explored": 192,
+      "id": "task_unknown_as_cancelled",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P10",
+        "P5"
+      ],
+      "counterexample": {
+        "P10": [
+          "negotiate",
+          "poll:target_omitted"
+        ],
+        "P5": [
+          "negotiate",
+          "poll:task_mismatch"
+        ]
+      },
+      "description": "The waiter keeps polling after an identity mismatch.",
+      "expected_violations": [
+        "P5"
+      ],
+      "explored": 234,
+      "id": "continue_after_identity_failure",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P6"
+      ],
+      "counterexample": {
+        "P6": [
+          "negotiate",
+          "poll:running_ok",
+          "poll:running_ok",
+          "poll:running_ok",
+          "timeout"
+        ]
+      },
+      "description": "The waiter reports a terminal outcome after its deadline expired.",
+      "expected_violations": [
+        "P6"
+      ],
+      "explored": 192,
+      "id": "timeout_reports_terminal",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P8"
+      ],
+      "counterexample": {
+        "P8": [
+          "negotiate",
+          "poll:running_ok",
+          "poll:running_ok",
+          "poll:running_ok",
+          "timeout",
+          "retry_after_timeout"
+        ]
+      },
+      "description": "The waiter polls again after a timeout.",
+      "expected_violations": [
+        "P8"
+      ],
+      "explored": 220,
+      "id": "retry_after_timeout",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P9"
+      ],
+      "counterexample": {
+        "P9": [
+          "negotiate",
+          "poll:target_omitted"
+        ]
+      },
+      "description": "The delegated waiter treats an omitted snapshot target as a conflict with the receipt.",
+      "expected_violations": [
+        "P9"
+      ],
+      "explored": 192,
+      "id": "delegated_omission_as_conflict",
+      "matches_expectation": true,
+      "truncated": false
+    },
+    {
+      "caught": true,
+      "caught_violations": [
+        "P10"
+      ],
+      "counterexample": {
+        "P10": [
+          "negotiate",
+          "poll:target_omitted"
+        ]
+      },
+      "description": "The independent waiter tolerates an omitted snapshot target instead of confirming the execution chat.",
+      "expected_violations": [
+        "P10"
+      ],
+      "explored": 192,
+      "id": "independent_omission_tolerated",
+      "matches_expectation": true,
+      "truncated": false
+    }
+  ],
+  "ok": true
+}

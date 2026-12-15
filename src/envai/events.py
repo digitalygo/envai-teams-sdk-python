@@ -6,8 +6,10 @@ import codecs
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from typing import Any
 
+from jsonschema import Draft202012Validator, FormatChecker
 from pydantic import TypeAdapter
 
 from . import models
@@ -21,11 +23,28 @@ from ._schema import (
 from .errors import ProtocolError
 
 TERMINAL_TYPES = frozenset(("turn.completed", "turn.cancelled", "turn.failed"))
+PII_EVENT_TYPES = frozenset((
+    "turn.anonymization.started", "turn.anonymization.finished", "turn.dictionary.delta"
+))
 PAYLOAD_TYPES = {
     key: getattr(models, "ATP" + "".join(x.title() for x in key.split(".")))
     for key in EVENTS["$defs"]
     if key == "ping" or "." in key
 }
+
+
+@lru_cache(maxsize=None)
+def _payload_validator(name: str) -> Draft202012Validator:
+    return Draft202012Validator({"$ref": f"#/$defs/{name}", **EVENTS}, format_checker=FormatChecker())
+
+
+@dataclass(frozen=True)
+class InnerEvent:
+    """Inner event carried by a `task.event` wrapper."""
+
+    type: str
+    typed: bool
+    payload: Any
 
 
 @dataclass(frozen=True)
@@ -45,16 +64,54 @@ class Event:
     def terminal(self) -> bool:
         return self.type in TERMINAL_TYPES
 
+    def inner_event(self) -> InnerEvent | None:
+        """Typed inner event of a `task.event` wrapper; None for any other type.
+
+        A known inner type is validated against its contract payload schema and
+        hydrated, while an unknown additive inner type stays verbatim and untyped.
+        The outer task identity is never replaced by the inner payload.
+        """
+        if self.type != "task.event":
+            return None
+        data = self.raw.get("data")
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("event_type"), str)
+            or not isinstance(data.get("event_payload"), dict)
+        ):
+            raise ProtocolError("task.event wrapper is missing its inner event")
+        inner_type, payload = data["event_type"], data["event_payload"]
+        model = PAYLOAD_TYPES.get(inner_type)
+        if model is None:
+            return InnerEvent(inner_type, False, payload)
+        if next(_payload_validator(inner_type).iter_errors(payload), None):
+            raise ProtocolError("Invalid inner payload of a known task.event type")
+        return InnerEvent(inner_type, True, TypeAdapter(model).validate_python(payload))
+
 
 @dataclass(frozen=True)
 class UnknownEvent(Event):
     """Valid future envelope with the original unknown data unchanged."""
 
 
+def _is_pii_event(value: dict[str, Any]) -> bool:
+    event_type, data = value.get("type"), value.get("data")
+    return isinstance(event_type, str) and (
+        event_type in PII_EVENT_TYPES
+        or (
+            event_type in TERMINAL_TYPES and isinstance(data, dict)
+            and any(key in data for key in ("anonymize", "dictionary_delta", "dictionary_revision"))
+        )
+    )
+
+
 def parse_event(raw: str | bytes | dict[str, Any], *, contract_version: int = 3) -> Event:
-    original = raw
+    original: str | bytes | dict[str, Any] | None = raw
     try:
         value = strict_json(raw) if isinstance(raw, (str, bytes)) else raw
+        privacy_payload = isinstance(value, dict) and _is_pii_event(value)
+        if privacy_payload:
+            original = None
         finite_json_numbers(value)
         if (
             type(contract_version) is not int
@@ -64,6 +121,11 @@ def parse_event(raw: str | bytes | dict[str, Any], *, contract_version: int = 3)
             or value["v"] not in ((2, 3) if contract_version == 3 else (2,))
         ):
             raise ProtocolError("Unsupported or missing ATP protocol version", raw=original)
+        data = value.get("data")
+        if privacy_payload:
+            if (value["v"] != 3 or not isinstance(data, dict) or not value.get("turn_id")
+                or data.get("turn_id") != value["turn_id"]):
+                raise ProtocolError("PII event is not bound to an ATP v3 turn")
         validator = LEGACY_EVENT_VALIDATOR if value["v"] == 2 else EVENT_VALIDATOR
         error = next(validator.iter_errors(value), None)
         if error:
@@ -90,6 +152,8 @@ def parse_event(raw: str | bytes | dict[str, Any], *, contract_version: int = 3)
     except ProtocolError:
         raise
     except (ValueError, UnicodeError, KeyError, TypeError) as exc:
+        if original is None:
+            raise ProtocolError("Malformed PII event") from None
         raise ProtocolError("Malformed ATP JSON", raw=original) from exc
 
 

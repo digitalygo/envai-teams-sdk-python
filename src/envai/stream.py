@@ -12,7 +12,7 @@ from urllib.parse import quote
 import httpx
 
 from ._schema import strict_json
-from ._transport import delay
+from ._transport import TransportBase, delay
 from .errors import (
     CancelledError,
     CompatibilityError,
@@ -22,7 +22,7 @@ from .errors import (
     TransportError,
     from_response,
 )
-from .events import Event, SSEDecoder, parse_event
+from .events import Event, SSEDecoder, _is_pii_event, parse_event
 
 
 class StreamState:
@@ -75,7 +75,9 @@ class StreamState:
     def _event(self, raw: str, *, snapshot: bool = False) -> Event | None:
         event = parse_event(raw, contract_version=self.contract_version)
         if event.chat_id != self.chat_id:
-            raise ProtocolError("SSE event belongs to a different chat", raw=event.raw)
+            raise ProtocolError(
+                "SSE event belongs to a different chat", raw=None if _is_pii_event(event.raw) else event.raw
+            )
         if event.type == "ping":
             self.live = True
             self.client._observe("stream.live", last_seq=self.last_seq)
@@ -170,9 +172,12 @@ class StreamState:
 
     def _status(self, response: httpx.Response):
         self._retry_after = response.headers.get("retry-after")
-        if response.status_code in (404, 426):
-            raise CompatibilityError("Server cannot provide the selected ATP replay contract")
         if response.status_code != 200:
+            envelope = self.client._error_envelope(response)
+            if response.status_code in (404, 426) and not TransportBase._known_product_answer(
+                response.status_code, envelope
+            ):
+                raise CompatibilityError("Server cannot provide the selected ATP replay contract")
             try:
                 payload = strict_json(response.content)
             except (ValueError, UnicodeError):

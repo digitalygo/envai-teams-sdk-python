@@ -1,6 +1,7 @@
 import asyncio
 import threading
 import time
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -8,7 +9,13 @@ from negotiated_transport import ACK
 from test_http import sample
 
 from envai import AsyncEnvaiClient, EnvaiClient, RequestOptions, models
-from envai.errors import CancelledError, ProtocolError, TransportError, ValidationError
+from envai.errors import (
+    CancelledError,
+    DeadlineExceeded,
+    ProtocolError,
+    TransportError,
+    ValidationError,
+)
 
 
 @pytest.mark.parametrize("async_", [False, True])
@@ -82,31 +89,45 @@ async def test_wiki_wait_identity_deadline_cancel(async_, kind):
 
 
 @pytest.mark.parametrize("async_", [False, True])
-async def test_async_request_cancellation_and_deadline(async_):
-    cancel = threading.Event()
+async def test_async_request_cancellation_and_deadline(async_, monkeypatch):
+    now = 0.0
+    monkeypatch.setattr("envai._transport.time", SimpleNamespace(monotonic=lambda: now))
     seen = []
-    async def http(request):
-        seen.append(request)
-        await asyncio.Event().wait()
     if not async_:
-        for options in (RequestOptions(timeout=0.005),RequestOptions(deadline=time.monotonic()+0.005)):
-            def sync(request):
-                seen.append(request)
-                raise httpx.ReadTimeout("transport timeout respected")
-            with EnvaiClient("test",transport=httpx.MockTransport(sync)) as client, pytest.raises(TransportError):
-                client.create_workspace(body={"name":"workspace"},request_options=options)
-        assert len(seen) == 2  # No mutation retries.
+        def sync(request):
+            seen.append(request.method)
+            assert request.extensions["timeout"]["read"] == pytest.approx(0.005)
+            raise httpx.ReadTimeout("transport timeout respected")
+
+        with EnvaiClient("test", transport=httpx.MockTransport(sync)) as client:
+            for options in (RequestOptions(timeout=0.005), RequestOptions(deadline=now + 0.005)):
+                seen.clear()
+                with pytest.raises(TransportError) as error:
+                    client.create_workspace(body={"name": "workspace"}, request_options=options)
+                assert not isinstance(error.value, DeadlineExceeded)
+                assert seen == ["POST"]  # Exactly one admitted mutation per option.
         return
-    async with AsyncEnvaiClient("test",transport=httpx.MockTransport(http)) as client:
-        with pytest.raises(TimeoutError):
-            await client.list_workspaces(request_options=RequestOptions(deadline=time.monotonic()+0.01))
-        timer = threading.Timer(0.01,cancel.set)
-        timer.start()
-        try:
+
+    cancel = threading.Event()
+
+    async def http(request):
+        nonlocal now
+        seen.append(request.method)
+        # Stop only once the transport has admitted the request.
+        if len(seen) == 1:
+            now += 0.01
+        else:
+            cancel.set()
+        await asyncio.Event().wait()
+
+    async with AsyncEnvaiClient("test", transport=httpx.MockTransport(http)) as client:
+        async with asyncio.timeout(5):
+            with pytest.raises(DeadlineExceeded):
+                await client.list_workspaces(request_options=RequestOptions(deadline=now + 0.01))
+            assert seen == ["GET"]
             with pytest.raises(CancelledError):
                 await client.list_workspaces(request_options=RequestOptions(cancel=cancel))
-        finally:
-            timer.join()
+            assert seen == ["GET", "GET"]
 
 
 @pytest.mark.parametrize("async_", [False, True])

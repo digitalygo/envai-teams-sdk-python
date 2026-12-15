@@ -2,9 +2,10 @@
 
 from . import errors, models
 from ._transport import RequestOptions, RetryPolicy
+from .attachments import AttachmentMode
 from .client import AsyncEnvaiClient, EnvaiClient
 from .errors import CompatibilityError, WebhookStoreError, WebhookVerificationError
-from .events import Event, TurnResult, UnknownEvent, parse_event
+from .events import Event, InnerEvent, TurnResult, UnknownEvent, parse_event
 from .stream import AsyncEventStream, EventStream
 from .wiki_inbox import (
     PostgresWikiWebhookInbox,
@@ -21,6 +22,8 @@ __all__ = [
     "RetryPolicy",
     "RequestOptions",
     "Event",
+    "InnerEvent",
+    "AttachmentMode",
     "UnknownEvent",
     "TurnResult",
     "parse_event",

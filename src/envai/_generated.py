@@ -22,6 +22,7 @@ RESPONSE_TYPES = {
     'CompletionCollection': models.CompletionCollection,
     'CreateApiKeyResponse': models.CreateApiKeyResponse,
     'DetachedTaskSnapshot': models.DetachedTaskSnapshot,
+    'DictionaryRecoveryResponse': models.DictionaryRecoveryResponse,
     'HealthCheckResponse': models.HealthCheckResponse,
     'ImageGenerationAcceptedRecord': models.ImageGenerationAcceptedRecord,
     'ImageGenerationStatusRecord': models.ImageGenerationStatusRecord,
@@ -92,6 +93,10 @@ class Operations:
     def send_chat_message(self, chat_id: str, *, body: models.ChatMessageRequest | dict[str, Any], idempotency_key: str | None = None, request_options: RequestOptions | None = None) -> models.ChatMessageAccepted:
         """sendChatMessage: POST /atp/v3/chats/{chat_id}/messages."""
         return self._request('sendChatMessage', path_params={'chat_id': chat_id}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
+
+    def recover_chat_dictionary(self, chat_id: str, *, turn_id: str | None = None, request_options: RequestOptions | None = None) -> models.DictionaryRecoveryResponse:
+        """recoverChatDictionary: GET /atp/v3/chats/{chat_id}/dictionary."""
+        return self._request('recoverChatDictionary', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
 
     def cancel_chat_turn(self, chat_id: str, *, request_options: RequestOptions | None = None) -> models.TurnAccepted:
         """cancelChatTurn: POST /atp/v3/chats/{chat_id}/cancel."""
@@ -554,6 +559,10 @@ class ChatsService:
         """sendChatMessage: POST /atp/v3/chats/{chat_id}/messages."""
         return self._client._request('sendChatMessage', path_params={'chat_id': chat_id}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
 
+    def recover_dictionary(self, chat_id: str, *, turn_id: str | None = None, request_options: RequestOptions | None = None) -> models.DictionaryRecoveryResponse:
+        """recoverChatDictionary: GET /atp/v3/chats/{chat_id}/dictionary."""
+        return self._client._request('recoverChatDictionary', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
+
     def cancel(self, chat_id: str, *, request_options: RequestOptions | None = None) -> models.TurnAccepted:
         """cancelChatTurn: POST /atp/v3/chats/{chat_id}/cancel."""
         return self._client._request('cancelChatTurn', path_params={'chat_id': chat_id}, query={}, headers={}, request_options=request_options)
@@ -900,6 +909,10 @@ class AsyncOperations:
     async def send_chat_message(self, chat_id: str, *, body: models.ChatMessageRequest | dict[str, Any], idempotency_key: str | None = None, request_options: RequestOptions | None = None) -> models.ChatMessageAccepted:
         """sendChatMessage: POST /atp/v3/chats/{chat_id}/messages."""
         return await self._request('sendChatMessage', path_params={'chat_id': chat_id}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
+
+    async def recover_chat_dictionary(self, chat_id: str, *, turn_id: str | None = None, request_options: RequestOptions | None = None) -> models.DictionaryRecoveryResponse:
+        """recoverChatDictionary: GET /atp/v3/chats/{chat_id}/dictionary."""
+        return await self._request('recoverChatDictionary', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
 
     async def cancel_chat_turn(self, chat_id: str, *, request_options: RequestOptions | None = None) -> models.TurnAccepted:
         """cancelChatTurn: POST /atp/v3/chats/{chat_id}/cancel."""
@@ -1361,6 +1374,10 @@ class AsyncChatsService:
     async def send_message(self, chat_id: str, *, body: models.ChatMessageRequest | dict[str, Any], idempotency_key: str | None = None, request_options: RequestOptions | None = None) -> models.ChatMessageAccepted:
         """sendChatMessage: POST /atp/v3/chats/{chat_id}/messages."""
         return await self._client._request('sendChatMessage', path_params={'chat_id': chat_id}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
+
+    async def recover_dictionary(self, chat_id: str, *, turn_id: str | None = None, request_options: RequestOptions | None = None) -> models.DictionaryRecoveryResponse:
+        """recoverChatDictionary: GET /atp/v3/chats/{chat_id}/dictionary."""
+        return await self._client._request('recoverChatDictionary', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
 
     async def cancel(self, chat_id: str, *, request_options: RequestOptions | None = None) -> models.TurnAccepted:
         """cancelChatTurn: POST /atp/v3/chats/{chat_id}/cancel."""

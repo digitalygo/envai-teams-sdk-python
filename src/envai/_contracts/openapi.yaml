@@ -746,6 +746,61 @@ paths:
                       message: model catalog unavailable
         '426':
           $ref: '#/components/responses/ContractUpgradeRequired'
+  /atp/v3/chats/{chat_id}/dictionary:
+    get:
+      operationId: recoverChatDictionary
+      summary: Recover the current or turn dictionary
+      description: 'Returns the current chat dictionary scoped to the authenticated caller''s project, or the delta committed for a specific turn when `turn_id` is supplied. Responses are never cached. Unknown or foreign-project chats and turns are indistinguishable.
+
+        '
+      tags:
+      - Chat execution
+      parameters:
+      - $ref: '#/components/parameters/ChatId'
+      - $ref: '#/components/parameters/ContractVersion'
+      - name: turn_id
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$
+        description: Return the persisted mapping delta for this turn instead of the current full dictionary.
+      responses:
+        '200':
+          description: Recovered chat dictionary or turn delta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryRecoveryResponse'
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+            X-Envai-Contract-Version:
+              schema:
+                type: string
+                const: '3'
+            Vary:
+              schema:
+                type: string
+                example: X-Envai-Contract-Version
+        '400':
+          $ref: '#/components/responses/UnsupportedContractVersion'
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '426':
+          $ref: '#/components/responses/ContractUpgradeRequired'
+        '503':
+          description: Dictionary state is missing, expired, corrupt, or unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /atp/v3/chats/{chat_id}/events:
     get:
       operationId: streamChatEvents
@@ -6012,15 +6067,34 @@ paths:
     post:
       operationId: internalChatAttachmentResolve
       summary: Internal chat attachment resolve
-      description: 'Service-to-service endpoint that prepares a chat message referencing attachments for the Go
-        execution plane. Authenticated with the internal service bearer (a public project key is rejected). The
-        request carries the project and key provenance of the turn, never a user id: `project_id` and `api_key_id`
-        must match the persisted chat and its attachments. Attachments must be ready, unexpired and belong to the
-        chat project; the answer records the prepared message, the manifest with sha256 and revision per attachment
-        and whether the turn input is newly accepted. Replayed inputs answer with the original preparation, so an
-        idempotent retry keeps the original attribution.
+      description: >-
+        Service-to-service endpoint for message preparation, accepted snapshot reads and protected OCR polling.
+        It requires the internal service bearer, not a public project key, and the project and API key provenance
+        of the turn, not a user id.
 
-        '
+        Preparation requires ready, unexpired attachments in the chat's project and records the message, pinned
+        manifest and acceptance state. Idempotent replay retains the original attribution. New `anonymize: true`
+        preparations encrypt their message and prepared input. Legacy plaintext rows remain readable until retention
+        expires and are not backfilled. A sealed row without its envelope fails closed. Protected or sealed replays
+        with expired or uncertain retention fail closed with `503 attachment_input_preparation_pending`. Protected
+        entries require their feature flag and `anonymize: true`. They do not append source bytes, names or
+        extracted text to the prepared input.
+
+        A native `content` read omits purpose and turn binding and returns accepted bytes only for native entries.
+        A legacy `purpose: protected_text` read returns accepted PDF bytes under the neutral name `protected.pdf`.
+        Its completed conversion status means bounded local PDF validation, not OCR.
+
+        A `purpose: ocr_text` request polls protected OCR for a pinned source revision. Both protected purposes
+        require the `turn_id`, `claim_token` and `fence` of the current running, unexpired `anonymize: true` turn.
+        A `purpose: direct_text` read returns the accepted snapshot bytes of a canonical TXT or Markdown entry
+        under the neutral name `protected.txt`, under the same turn binding. The execution plane validates and
+        normalizes the text and anonymizes it before model use; no OCR is created for these entries. Preparation
+        only classifies `direct_text` when the internal `direct_text_supported` signal is present and the
+        control-plane direct-text flag is enabled; replay never reclassifies an accepted entry.
+        OCR polling returns HTTP 200 with `status: pending`, `ready` or `failed`, and only `ready` includes `text`.
+        The result echoes the original source binding, not the claim token or fence, and never includes snapshot
+        bytes or worker metadata. The execution plane must anonymize the OCR text before model use.
+        Successful responses carry `Cache-Control: no-store`.
       tags:
       - Internal services
       security:
@@ -6033,7 +6107,15 @@ paths:
               $ref: '#/components/schemas/InternalAttachmentResolveRequest'
       responses:
         '200':
-          description: Prepared message
+          description: Prepared message, accepted snapshot bytes or protected OCR status
+          headers:
+            Cache-Control:
+              required: true
+              description: Always includes the no-store directive.
+              schema:
+                type: string
+                pattern: '(?:^|,\s*)no-store(?:\s*,|$)'
+                example: no-store, private
           content:
             application/json:
               schema:
@@ -6048,12 +6130,20 @@ paths:
           $ref: '#/components/responses/ConflictError'
         '422':
           $ref: '#/components/responses/ValidationError'
-        '503':
-          description: Attachment service unavailable
+        '426':
+          description: Protected attachment handling disabled (`chat_attachments_unavailable`)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
+                $ref: '#/components/schemas/InternalAttachmentResolveError'
+        '503':
+          description: Attachment service unavailable, including `attachment_input_preparation_pending` for an invalid or mismatched OCR worker result
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/Error'
+                - $ref: '#/components/schemas/InternalAttachmentResolveError'
   /internal/v1/billing/admissions/check:
     servers:
     - url: http://control-plane
@@ -9983,26 +10073,59 @@ components:
           description: Action specific domain outcome
     InternalAttachmentResolveRequest:
       type: object
+      description: Either a preparation request (message, idempotency_key and attachment_ids, without content) or a content request (content, without message, idempotency_key and attachment_ids).
       required:
       - project_id
       - api_key_id
       - workspace_id
       - chat_id
-      - message
-      - idempotency_key
-      - attachment_ids
+      oneOf:
+      - required: [message, idempotency_key, attachment_ids]
+        not:
+          required: [content]
+      - required: [content]
+        not:
+          anyOf:
+          - required: [message]
+          - required: [idempotency_key]
+          - required: [attachment_ids]
+      if:
+        required: [content]
+        properties:
+          content:
+            required: [purpose]
+            properties:
+              purpose:
+                const: ocr_text
+      then:
+        not:
+          anyOf:
+          - required: [anonymize]
+          - required: [dictionary]
+          - required: [model]
+          - required: [native_tasks]
+          - required: [strict_model]
+          - required: [user_id]
       properties:
         project_id:
           type: string
+          minLength: 1
+          maxLength: 30
           description: Project id `prj_<ulid>` of the turn, must match the persisted chat and attachments
         api_key_id:
           type: string
+          minLength: 1
+          maxLength: 30
           description: Api key id `key_<ulid>` that starts the turn; no user identifier is accepted
         workspace_id:
           type: string
+          minLength: 1
+          maxLength: 40
           description: Workspace id `wsp_<ulid>`
         chat_id:
           type: string
+          minLength: 1
+          maxLength: 40
           description: Chat id `cht_<ulid>`
         message:
           type: string
@@ -10019,53 +10142,326 @@ components:
           items:
             type: string
             maxLength: 40
+        direct_text_supported:
+          type: boolean
+          description: Internal execution-plane signal sent only when the gateway direct-text flag and anonymize are enabled. Absence fails closed for direct-text classification and replay. Older control planes ignore this optional field.
+        content:
+          description: Read accepted snapshot bytes for a native, legacy protected-text or direct-text entry, or poll OCR text for a turn-bound source. A protected entry is never readable through the native alternative.
+          oneOf:
+          - type: object
+            description: Native content read. Only native entries are readable through this alternative.
+            required:
+            - input_id
+            - attachment_id
+            - revision
+            - sha256
+            - bytes
+            additionalProperties: false
+            properties:
+              input_id:
+                type: string
+                description: Turn input id `cmi_<ulid>` of the accepted message input
+              attachment_id:
+                type: string
+                description: Attachment id `att_<ulid>` from the accepted manifest
+              revision:
+                type: integer
+                minimum: 1
+                description: Source revision bound to the turn
+              sha256:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+                description: Hex encoded sha256 of the attachment content
+              bytes:
+                type: integer
+                minimum: 0
+                description: Exact byte length of the attachment content
+          - type: object
+            description: Protected-text content read. Only protected-text entries are readable through this alternative, and only for the supplied current turn binding.
+            required:
+            - input_id
+            - attachment_id
+            - revision
+            - sha256
+            - bytes
+            - purpose
+            - turn_id
+            - claim_token
+            - fence
+            additionalProperties: false
+            properties:
+              input_id:
+                type: string
+                description: Turn input id `cmi_<ulid>` of the accepted message input
+              attachment_id:
+                type: string
+                description: Attachment id `att_<ulid>` from the accepted manifest
+              revision:
+                type: integer
+                minimum: 1
+                description: Source revision bound to the turn
+              sha256:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+                description: Hex encoded sha256 of the attachment content
+              bytes:
+                type: integer
+                minimum: 0
+                description: Exact byte length of the attachment content
+              purpose:
+                type: string
+                const: protected_text
+                description: Purpose selecting the protected-text read. A native read never carries this value.
+              turn_id:
+                type: string
+                maxLength: 80
+                description: Turn id `cmpl_<ulid>` of the current running turn, matching the accepted input
+              claim_token:
+                type: string
+                maxLength: 80
+                description: Claim token of the current running turn journal row
+              fence:
+                type: integer
+                minimum: 1
+                description: Fence of the current running turn journal row
+          - type: object
+            description: Direct-text content read. Only direct-text entries are readable through this alternative, and only for the supplied current turn binding.
+            required:
+            - input_id
+            - attachment_id
+            - revision
+            - sha256
+            - bytes
+            - purpose
+            - turn_id
+            - claim_token
+            - fence
+            additionalProperties: false
+            properties:
+              input_id:
+                type: string
+                description: Turn input id `cmi_<ulid>` of the accepted message input
+              attachment_id:
+                type: string
+                description: Attachment id `att_<ulid>` from the accepted manifest
+              revision:
+                type: integer
+                minimum: 1
+                description: Source revision bound to the turn
+              sha256:
+                type: string
+                pattern: ^[a-f0-9]{64}$
+                description: Hex encoded sha256 of the attachment content
+              bytes:
+                type: integer
+                minimum: 1
+                description: Exact byte length of the attachment content
+              purpose:
+                type: string
+                const: direct_text
+                description: Purpose selecting the direct-text read. A native read never carries this value.
+              turn_id:
+                type: string
+                maxLength: 80
+                description: Turn id `cmpl_<ulid>` of the current running turn, matching the accepted input
+              claim_token:
+                type: string
+                maxLength: 80
+                description: Claim token of the current running turn journal row
+              fence:
+                type: integer
+                minimum: 1
+                description: Fence of the current running turn journal row
+          - $ref: '#/components/schemas/InternalAttachmentOcrPollRequest'
+    InternalAttachmentOcrPollRequest:
+      type: object
+      description: Poll for text for the pinned original attachment and active turn claim.
+      additionalProperties: false
+      required: [input_id, attachment_id, revision, sha256, bytes, purpose, turn_id, claim_token, fence]
+      properties:
+        input_id:
+          type: string
+          minLength: 1
+          maxLength: 40
+        attachment_id:
+          type: string
+          minLength: 1
+          maxLength: 40
+        revision:
+          type: integer
+          minimum: 1
+        sha256:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: ^[a-f0-9]{64}$
+          description: SHA-256 of the original source, not a derivative.
+        bytes:
+          type: integer
+          minimum: 1
+          description: Exact byte length of the original source. Subject to the configured source size limit.
+        purpose:
+          type: string
+          const: ocr_text
+        turn_id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        claim_token:
+          type: string
+          minLength: 1
+          maxLength: 80
+          writeOnly: true
+        fence:
+          type: integer
+          minimum: 1
     InternalAttachmentResolveResource:
       type: object
-      description: '`{data: ...}` envelope with the prepared message, its manifest and the immutable turn
-        provenance.
-
-        '
+      additionalProperties: false
       required:
       - data
       properties:
         data:
+          oneOf:
+          - $ref: '#/components/schemas/InternalAttachmentResolveLegacyData'
+          - $ref: '#/components/schemas/InternalAttachmentOcrPollData'
+    InternalAttachmentResolveLegacyData:
+      type: object
+      description: A preparation result with turn provenance, or an accepted snapshot read with mode only for legacy protected-text and direct-text reads.
+      additionalProperties: false
+      anyOf:
+      - required: [project_id, api_key_id, input_id, turn_id, message, prepared_input, manifest, accepted]
+      - required: [input_id, attachment_id, original_name, mime_type, revision, sha256, bytes, data_base64]
+      properties:
+        project_id:
+          type: string
+          description: Project id `prj_<ulid>` echoed from the request and the persisted chat
+        api_key_id:
+          type: string
+          description: Api key id `key_<ulid>` echoed from the request; attribution of the turn
+        input_id:
+          type: string
+          description: Turn input id of the prepared message or the accepted snapshot input
+        turn_id:
+          type: string
+          description: Turn id `cmpl_<ulid>` reserved for this input
+        message:
+          type: string
+          description: Message echoed from the request. For anonymize inputs the durable record stores this text encrypted and it is returned only on this private internal route.
+        prepared_input:
+          type: string
+          description: Prepared message input with attachment content resolved for the orchestrator. Protected attachments never append bytes, file name or extracted text here.
+        anonymize:
+          type: boolean
+        native_tasks:
+          type: boolean
+        strict_model:
+          type: boolean
+        model:
+          type: [string, 'null']
+        mode:
+          type: string
+          enum:
+          - protected_text
+          - direct_text
+          description: Present only for protected-text and direct-text content reads. Preparation and native reads never return this field.
+        manifest:
+          type: array
+          items:
+            $ref: '#/components/schemas/InternalAttachmentManifest'
+        accepted:
+          type: boolean
+          description: True when this resolve newly accepted the turn input, false when replaying a previously
+            accepted input
+        attachment_id:
+          type: string
+          description: Attachment id `att_<ulid>` for content reads
+        original_name:
+          type: string
+          description: Original file name for native content reads, the neutral name protected.pdf for protected-text content reads, or the neutral name protected.txt for direct-text content reads
+        mime_type:
+          type: string
+          description: MIME type of the original for content reads
+        revision:
+          type: integer
+          minimum: 1
+          description: Source revision bound to the turn for content reads
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          description: Hex encoded sha256 of the attachment content for content reads
+        bytes:
+          type: integer
+          minimum: 0
+          description: Exact byte length of the attachment content for content reads
+        data_base64:
+          type: string
+          description: Base64 encoded accepted snapshot bytes for content reads
+    InternalAttachmentOcrPollData:
+      type: object
+      description: Protected OCR status bound to the input, pinned original source and turn from the request.
+      additionalProperties: false
+      required: [status, input_id, attachment_id, revision, sha256, bytes, turn_id]
+      properties:
+        status:
+          type: string
+        input_id:
+          type: string
+          minLength: 1
+          maxLength: 40
+        attachment_id:
+          type: string
+          minLength: 1
+          maxLength: 40
+        revision:
+          type: integer
+          minimum: 1
+        sha256:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: ^[a-f0-9]{64}$
+        bytes:
+          type: integer
+          minimum: 1
+        turn_id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        text:
+          type: string
+          minLength: 1
+          maxLength: 8388608
+          description: Text-only OCR output, limited to 8 MiB in UTF-8. Not yet anonymized.
+      oneOf:
+      - properties:
+          status:
+            const: pending
+        not:
+          required: [text]
+      - properties:
+          status:
+            const: ready
+        required: [text]
+      - properties:
+          status:
+            const: failed
+        not:
+          required: [text]
+    InternalAttachmentResolveError:
+      type: object
+      required: [error]
+      properties:
+        error:
           type: object
-          required:
-          - project_id
-          - api_key_id
-          - input_id
-          - turn_id
-          - message
-          - prepared_input
-          - manifest
-          - accepted
+          required: [type, code, message]
           properties:
-            project_id:
+            type:
               type: string
-              description: Project id `prj_<ulid>` echoed from the request and the persisted chat
-            api_key_id:
+            code:
               type: string
-              description: Api key id `key_<ulid>` echoed from the request; attribution of the turn
-            input_id:
-              type: string
-              description: Turn input id of the prepared message
-            turn_id:
-              type: string
-              description: Turn id `cmpl_<ulid>` reserved for this input
             message:
               type: string
-              description: Message echoed from the request
-            prepared_input:
-              type: string
-              description: Prepared message input with attachment content resolved for the orchestrator
-            manifest:
-              type: array
-              items:
-                $ref: '#/components/schemas/InternalAttachmentManifest'
-            accepted:
-              type: boolean
-              description: True when this resolve newly accepted the turn input, false when replaying a previously
-                accepted input
     InternalAttachmentManifest:
       type: object
       required:
@@ -10081,7 +10477,7 @@ components:
           description: Attachment id `att_<ulid>`
         original_name:
           type: string
-          description: Original file name
+          description: Original file name for native and legacy converted entries, `protected.pdf` for protected-text entries, `protected.txt` for direct-text entries, or `protected-document` for protected OCR entries.
         revision:
           type: integer
           minimum: 1
@@ -10094,8 +10490,28 @@ components:
         bytes:
           type: integer
           minimum: 0
+        mime_type:
+          type: string
+          description: MIME type of the original; present on native, protected-text and protected OCR entries.
+        mode:
+          type: string
+          enum:
+          - native
+          - protected_text
+          - ocr_text
+          - direct_text
+          description: >-
+            Internal handling selected at preparation. Legacy converted entries omit mode. Native originals use
+            conversion status `not_required`, legacy protected-text PDFs use `completed` for local validation,
+            protected OCR entries use `pending` until polled separately with purpose `ocr_text`,
+            and direct-text TXT or Markdown entries use `completed` and are read separately with purpose `direct_text`.
         conversion:
-          $ref: '#/components/schemas/AttachmentConversion'
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+              enum: [not_required, completed, pending]
     InternalBillingToolLimits:
       type: object
       description: 'Physical execution bound carried only by a Sprite reserve response. model and Exa reservations omit
@@ -10803,6 +11219,7 @@ components:
           - completed
           - failed
           - not_required
+          description: Native originals use not_required. Protected-text PDFs use completed as a reserved value meaning bounded local PDF validation only, not OCR or analysis. Legacy derived entries use completed only when derived conversion completed.
         error_code:
           type:
           - string
@@ -10899,6 +11316,12 @@ components:
           format: date-time
         usage_cost:
           $ref: '#/components/schemas/UsageCost'
+        mode:
+          type: string
+          enum:
+          - protected_text
+          deprecated: true
+          description: Present only for protected-text PDF attachments. Native attachments never return this field. A protected attachment reports conversion status completed reserved for bounded local PDF validation, never OCR or analysis, and cannot be downgraded to native or prepared as a native original.
       additionalProperties: true
     ChatAttachmentResource:
       type: object
@@ -10930,14 +11353,24 @@ components:
           type: string
           format: binary
           description: Native original; MD TXT CSV PDF MP3 MP4 only. The configured per-file native byte limit applies
-            and no conversion, OCR or transcription is scheduled.
+            and no conversion, OCR or transcription is scheduled. With mode protected_text the file must be a digital PDF only (see mode).
+        mode:
+          type: string
+          enum:
+          - native
+          - protected_text
+          default: native
+          description: Optional upload handling mode. Omitting it or using native stores the original unchanged and reports conversion status not_required. The deprecated protected_text mode accepts digital PDFs only (at most 5 MiB and 200 pages, every page must carry extractable text and no raster image may be detected) and marks the attachment so it is never projected into turn input as native content. The mode participates in upload idempotency; a protected upload cannot be replayed as native nor the reverse. Successful protected responses add mode protected_text and report conversion status completed reserved for bounded local PDF validation, never OCR or analysis; native responses omit mode and remain not_required.
       additionalProperties: false
     ChatMessageRequest:
       type: object
-      description: User text and IDs of ready native original attachments from this chat. Requires chat_attachments
-        capability and Idempotency-Key when IDs are supplied. Native originals are delivered to compatible models as
-        private content parts; no conversion, OCR or transcription is requested and no file is silently omitted.
-        Optional `model` is an exact catalog id and never a provider selector.
+      description: User text and IDs of ready native original attachments from this chat, scoped by project. Requires
+        chat_attachments capability and Idempotency-Key when IDs are supplied. When anonymize is absent or false,
+        native originals are delivered to compatible models as private content parts; no conversion, OCR or
+        transcription is requested and no file is silently omitted. When anonymize is true, protected native original
+        attachments are rejected rather than passed through. Optional anonymize is a strict boolean defaulting to
+        false. The protected route accepts up to 8 MiB; the legacy body limit remains unchanged when anonymize is
+        absent or false. Optional `model` is an exact catalog id and never a provider selector.
       required:
       - message
       properties:
@@ -10968,6 +11401,20 @@ components:
             model is exact with strict_model omitted, false or true, does not require the configured root and pins the root without fallback.
             Children keep their existing cascade. The effective flag participates in idempotency; omitted and false are equivalent, and
             a changed policy returns 409.
+        anonymize:
+          type: boolean
+          default: false
+          description: Strict opt-in. Non-boolean values are rejected with 422 invalid_anonymize.
+        dictionary:
+          type: object
+          maxProperties: 10000
+          description: Optional seed overlay of up to 10000 canonical placeholders, with values up to 4096 runes and an aggregate limit of 1048576 runes. Non-empty mappings require anonymize=true.
+          propertyNames:
+            pattern: ^\[(AGE|AMOUNT|BUILDINGNUM|CATASTO|CF|CITY|CREDITCARDNUMBER|DATE|DOCID|EMAIL|FULLNAME|GENDER|IBAN|ID_DOC|IPADDR|ORG|PIVA|PROVINCE|STREET|TARGA|TELEPHONENUM|TIME|URL|ZIPCODE)_[1-9][0-9]{0,8}\]$
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 4096
     ChatMessageAccepted:
       type: object
       description: 'Acknowledgment for an accepted message. The message opened a turn identified by `turn_id` (the
@@ -10995,6 +11442,59 @@ components:
           maxItems: 10
           items:
             type: string
+        anonymize:
+          type: boolean
+          const: true
+          description: Present and true when the accepted turn has privacy protection enabled.
+    DictionaryRecoveryResponse:
+      oneOf:
+      - $ref: '#/components/schemas/ChatDictionaryResponse'
+      - $ref: '#/components/schemas/TurnDictionaryResponse'
+    ChatDictionaryResponse:
+      type: object
+      required:
+      - chat_id
+      - dictionary
+      - dictionary_revision
+      properties:
+        chat_id:
+          type: string
+          pattern: ^cht_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$
+        dictionary:
+          $ref: '#/components/schemas/PIIDictionary'
+        dictionary_revision:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    TurnDictionaryResponse:
+      type: object
+      required:
+      - chat_id
+      - turn_id
+      - dictionary_delta
+      - dictionary_revision
+      properties:
+        chat_id:
+          type: string
+          pattern: ^cht_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$
+        turn_id:
+          type: string
+          pattern: ^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$
+        dictionary_delta:
+          $ref: '#/components/schemas/PIIDictionary'
+        dictionary_revision:
+          type: integer
+          minimum: 1
+      additionalProperties: false
+    PIIDictionary:
+      type: object
+      maxProperties: 10000
+      propertyNames:
+        pattern: ^\[(AGE|AMOUNT|BUILDINGNUM|CATASTO|CF|CITY|CREDITCARDNUMBER|DATE|DOCID|EMAIL|FULLNAME|GENDER|IBAN|ID_DOC|IPADDR|ORG|PIVA|PROVINCE|STREET|TARGA|TELEPHONENUM|TIME|URL|ZIPCODE)_[1-9][0-9]{0,8}\]$
+      additionalProperties:
+        type: string
+        minLength: 1
+        maxLength: 4096
     TurnAccepted:
       type: object
       description: 'Acknowledgment for an accepted asynchronous chat control operation (cancel, steer). Carries
@@ -11141,6 +11641,23 @@ components:
           type: string
           description: Compacted context summary or assistant message content
           example: 'Ecco l''analisi del traffico: 12k visitatori, +8% rispetto alla scorsa settimana.'
+        tool_calls:
+          type: array
+          description: Optional provider tool calls retained for assistant entries; omit from the compacted entry.
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - arguments
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              arguments:
+                type: string
+            additionalProperties: false
     RestoreChatRequest:
       type: object
       description: 'Payload to restore a chat from client held context. The `orchestrator_context` lists the compacted
@@ -11227,6 +11744,9 @@ components:
             type: string
           example:
           - ping
+          - turn.anonymization.started
+          - turn.anonymization.finished
+          - turn.dictionary.delta
           - turn.started
           - chat.title.updated
           - turn.completed
@@ -11256,10 +11776,18 @@ components:
             - code
         features:
           type: array
-          description: Optional protocol features implemented by the server. Require delegated_job_lifecycle before
-            enabling workflows that use complete delegated-job outcomes; cross_team_delegation alone is insufficient.
+          description: >-
+            Optional protocol features implemented by the server. Require `delegated_job_lifecycle` before enabling
+            workflows that use complete delegated-job outcomes; `cross_team_delegation` alone is insufficient.
+            `chat_attachment_ocr_pii` advertises protected OCR for supported attachments on `anonymize: true` turns.
+            It requires chat attachments and protected OCR to be enabled, with an OCR resolver and PII service configured.
+            It does not add a public upload mode.
+            `chat_attachment_direct_text_pii` advertises protected direct text for canonical TXT and Markdown attachments on `anonymize: true` turns.
+            It requires chat attachments and the direct-text flag to be enabled on both planes, with a direct-text resolver and PII service configured, and is off by default.
+            It is independent of OCR, creates no OCR attempt or charge for TXT or Markdown, and does not add a public upload mode.
           items:
             type: string
+            examples: [chat_attachment_ocr_pii]
         contract_version:
           type: integer
           const: 3
