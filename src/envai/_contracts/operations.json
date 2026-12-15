@@ -2176,6 +2176,18 @@
           "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
           "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
         }
+      },
+      {
+        "name": "require_encryption",
+        "in": "query",
+        "required": false,
+        "description": "Optional opt-in (`1`) requiring media encryption with a valid generation key and `Cache-Control: private, no-store` response headers.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "1"
+          ]
+        }
       }
     ],
     "request": null,

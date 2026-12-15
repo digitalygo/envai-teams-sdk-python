@@ -2765,6 +2765,91 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequestsError'
   /images/generations:
+    get:
+      operationId: listImageGenerations
+      summary: List project image generation metadata summaries
+      description: 'Lists permanent non-content metadata summaries of image generations for the live project
+        named by `X-Envai-Project-Id`. Requires a verified human session authorized on the project; project API
+        key bearer tokens are rejected with 401. Ordered by `created_at DESC, id DESC` with opaque cursor
+        pagination. Supports filtering by `status` (canonical lifecycle status, `in_progress`, or
+        `expired_without_result`), `model`, `created_after` (inclusive strict absolute RFC 3339 with at most
+        6 fractional digits, rejected when `created_after` is not before `created_before`), and `created_before`
+        (exclusive strict absolute RFC 3339). The cursor is canonical base64url JSON holding a strict ISO
+        datetime and a canonical `igr_<ulid>` id and is scoped to the live project on every page. Responses
+        carry `Cache-Control: private, no-store`. Live `cost` is the exact priced `billing_contribution_amount`
+        with a valid currency, preserved without truncation, resolved from the active generation graph only
+        while the database clock is before `expires_at` and the generation key is available, and is `null`
+        otherwise.
+
+        '
+      tags:
+      - Images
+      parameters:
+      - $ref: '#/components/parameters/ProjectHeader'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - accepted
+          - submitted
+          - queued
+          - processing
+          - succeeded
+          - failed
+          - cancelled
+          - in_progress
+          - expired_without_result
+      - name: model
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 255
+      - name: created_after
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: created_before
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 512
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 20
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Project image generation metadata summaries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGenerationSummaryListResource'
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/AccessDeniedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
     post:
       operationId: createImageGeneration
       summary: Create an asynchronous image generation
@@ -2834,7 +2919,10 @@ paths:
         lifecycle phase happens; `result`, `error`, `files`, `price`, `usage`, `cost_usd` and `duration_ms` appear
         only when available. Per-generation billing metadata lives only inside the live generation graph: at the
         two-hour purge it is hard-deleted together with the encrypted content and no per-generation log survives;
-        only the project, key, day, currency and cost category aggregate remains.
+        only the project, key, day, currency and cost category aggregate remains. Passing `require_encryption=1`
+        opts into strict encrypted-runtime enforcement: if media encryption is disabled or the generation key is
+        missing, the endpoint returns 404 before loading any payload, and successful responses carry
+        `Cache-Control: private, no-store`.
 
         '
       tags:
@@ -2842,6 +2930,14 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ImageGenerationRecordId'
       - $ref: '#/components/parameters/ProjectHeader'
+      - name: require_encryption
+        in: query
+        required: false
+        description: 'Optional opt-in (`1`) requiring media encryption with a valid generation key and `Cache-Control: private, no-store` response headers.'
+        schema:
+          type: string
+          enum:
+          - '1'
       security:
       - session: []
       - bearerAuth: []
@@ -2858,6 +2954,39 @@ paths:
           $ref: '#/components/responses/NotFoundError'
         '500':
           $ref: '#/components/responses/ServerError'
+  /images/history/{record}:
+    get:
+      operationId: getImageGenerationHistory
+      summary: Get image generation metadata summary
+      description: 'Returns the permanent non-content metadata summary for a single image generation in the live
+        project named by `X-Envai-Project-Id`. Requires a verified human session authorized on the project;
+        project API key bearer tokens are rejected with 401. Responses carry `Cache-Control: private, no-store`.
+        Live `cost` is resolved from the active generation graph only while `now < expires_at` and the generation
+        key is available, and is `null` otherwise.
+
+        '
+      tags:
+      - Images
+      parameters:
+      - $ref: '#/components/parameters/ImageGenerationRecordId'
+      - $ref: '#/components/parameters/ProjectHeader'
+      security:
+      - session: []
+      responses:
+        '200':
+          description: Image generation metadata summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageGenerationSummaryResource'
+        '401':
+          $ref: '#/components/responses/UnauthenticatedError'
+        '403':
+          $ref: '#/components/responses/AccessDeniedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /images/uploads:
     post:
       operationId: uploadImage
@@ -14402,6 +14531,108 @@ components:
       properties:
         data:
           $ref: '#/components/schemas/ImageGenerationStatusRecord'
+    ImageGenerationSummaryCost:
+      type: object
+      nullable: true
+      description: Exact priced billing contribution amount with a valid currency, available only while the database clock is before expiry and the generation key is available
+      required:
+      - amount
+      - currency
+      properties:
+        amount:
+          type: string
+          pattern: ^\d+\.\d{12}$
+          example: '0.040000000000'
+        currency:
+          type: string
+          example: USD
+    ImageGenerationSummaryRecord:
+      type: object
+      description: Non-content image generation metadata summary
+      required:
+      - id
+      - project_id
+      - model
+      - provider
+      - status
+      - created_at
+      - submitted_at
+      - completed_at
+      - expires_at
+      - queue_ms
+      - run_ms
+      - total_ms
+      - cost
+      properties:
+        id:
+          type: string
+          pattern: ^[iI][gG][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$
+          example: igr_01j5abcdefghjkmnpqrstvwxyz
+        project_id:
+          type: string
+          example: prj_01j5abcdefghjkmnpqrstvwxyz
+        model:
+          type: string
+          example: google/nano-banana-2
+        provider:
+          type: string
+          nullable: true
+          example: replicate
+        status:
+          $ref: '#/components/schemas/ImageGenerationLifecycleStatus'
+        created_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+        queue_ms:
+          type: integer
+          nullable: true
+          example: 1000
+        run_ms:
+          type: integer
+          nullable: true
+          example: 4000
+        total_ms:
+          type: integer
+          nullable: true
+          example: 5000
+        cost:
+          $ref: '#/components/schemas/ImageGenerationSummaryCost'
+    ImageGenerationSummaryListResource:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageGenerationSummaryRecord'
+        meta:
+          type: object
+          required:
+          - next_cursor
+          properties:
+            next_cursor:
+              type: string
+              nullable: true
+    ImageGenerationSummaryResource:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          $ref: '#/components/schemas/ImageGenerationSummaryRecord'
     ImagePrice:
       type: object
       description: 'Price persisted with the generation record and calculated at finalization. The amount is a decimal

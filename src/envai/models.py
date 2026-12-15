@@ -1974,6 +1974,40 @@ class ImageGenerationStatusResource(Model):
     data: ImageGenerationStatusRecord
 
 
+class ImageGenerationSummaryCost(Model):
+    amount: str
+    currency: str
+
+
+class ImageGenerationSummaryRecord(Model):
+    id: str
+    project_id: str
+    model: str
+    provider: str
+    status: ImageGenerationLifecycleStatus
+    created_at: str
+    submitted_at: str
+    completed_at: str
+    expires_at: str
+    queue_ms: int
+    run_ms: int
+    total_ms: int
+    cost: ImageGenerationSummaryCost
+
+
+class ImageGenerationSummaryListResource(Model):
+    data: list[ImageGenerationSummaryRecord]
+    meta: ImageGenerationSummaryListResourceMeta
+
+
+class ImageGenerationSummaryListResourceMeta(Model):
+    next_cursor: str
+
+
+class ImageGenerationSummaryResource(Model):
+    data: ImageGenerationSummaryRecord
+
+
 class ImagePrice(Model):
     amount: str
     currency: str
@@ -2991,6 +3025,11 @@ ImageGenerationStatusRecordResultDimensionsValue.model_rebuild()
 ImageGenerationStatusRecordError.model_rebuild()
 ImageGenerationStatusRecordFilesItem.model_rebuild()
 ImageGenerationStatusResource.model_rebuild()
+ImageGenerationSummaryCost.model_rebuild()
+ImageGenerationSummaryRecord.model_rebuild()
+ImageGenerationSummaryListResource.model_rebuild()
+ImageGenerationSummaryListResourceMeta.model_rebuild()
+ImageGenerationSummaryResource.model_rebuild()
 ImagePrice.model_rebuild()
 ImageUsage.model_rebuild()
 ImageUploadRecord.model_rebuild()
