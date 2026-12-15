@@ -331,9 +331,9 @@ class Operations:
         """createImageGeneration: POST /images/generations."""
         return self._request('createImageGeneration', path_params={}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
 
-    def get_image_generation(self, record: str, *, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
+    def get_image_generation(self, record: str, *, x_envai_project_id: str | None = None, require_encryption: Literal['1'] | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
         """getImageGeneration: GET /images/generations/{record}."""
-        return self._request('getImageGeneration', path_params={'record': record}, query={}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
+        return self._request('getImageGeneration', path_params={'record': record}, query={'require_encryption': require_encryption}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
 
     def upload_image(self, *, files: dict[str, Any] | list[tuple[str, Any]], data: dict[str, Any] | None = None, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageUploadRecord:
         """uploadImage: POST /images/uploads."""
@@ -841,9 +841,9 @@ class ImagesService:
         """createImageGeneration: POST /images/generations."""
         return self._client._request('createImageGeneration', path_params={}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
 
-    def get(self, record: str, *, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
+    def get(self, record: str, *, x_envai_project_id: str | None = None, require_encryption: Literal['1'] | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
         """getImageGeneration: GET /images/generations/{record}."""
-        return self._client._request('getImageGeneration', path_params={'record': record}, query={}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
+        return self._client._request('getImageGeneration', path_params={'record': record}, query={'require_encryption': require_encryption}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
 
     def upload(self, *, files: dict[str, Any] | list[tuple[str, Any]], data: dict[str, Any] | None = None, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageUploadRecord:
         """uploadImage: POST /images/uploads."""
@@ -1147,9 +1147,9 @@ class AsyncOperations:
         """createImageGeneration: POST /images/generations."""
         return await self._request('createImageGeneration', path_params={}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
 
-    async def get_image_generation(self, record: str, *, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
+    async def get_image_generation(self, record: str, *, x_envai_project_id: str | None = None, require_encryption: Literal['1'] | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
         """getImageGeneration: GET /images/generations/{record}."""
-        return await self._request('getImageGeneration', path_params={'record': record}, query={}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
+        return await self._request('getImageGeneration', path_params={'record': record}, query={'require_encryption': require_encryption}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
 
     async def upload_image(self, *, files: dict[str, Any] | list[tuple[str, Any]], data: dict[str, Any] | None = None, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageUploadRecord:
         """uploadImage: POST /images/uploads."""
@@ -1657,9 +1657,9 @@ class AsyncImagesService:
         """createImageGeneration: POST /images/generations."""
         return await self._client._request('createImageGeneration', path_params={}, query={}, headers={'Idempotency-Key': idempotency_key}, request_options=request_options, body=body)
 
-    async def get(self, record: str, *, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
+    async def get(self, record: str, *, x_envai_project_id: str | None = None, require_encryption: Literal['1'] | None = None, request_options: RequestOptions | None = None) -> models.ImageGenerationStatusRecord:
         """getImageGeneration: GET /images/generations/{record}."""
-        return await self._client._request('getImageGeneration', path_params={'record': record}, query={}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
+        return await self._client._request('getImageGeneration', path_params={'record': record}, query={'require_encryption': require_encryption}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
 
     async def upload(self, *, files: dict[str, Any] | list[tuple[str, Any]], data: dict[str, Any] | None = None, x_envai_project_id: str | None = None, request_options: RequestOptions | None = None) -> models.ImageUploadRecord:
         """uploadImage: POST /images/uploads."""

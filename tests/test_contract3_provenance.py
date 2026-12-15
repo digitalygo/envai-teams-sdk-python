@@ -13,9 +13,9 @@ PINS = {'events-v2.json': (47787,
  'events.json': (77165,
                  '991c54a2a7d3a759b82bd996c43512fb15da29694e705f5fc5a500679c991a1a',
                  '13579bb0e4c3d276c0df8b1254bef1f43e919ff4'),
- 'openapi.yaml': (528175,
-                  '0abadb9f0e1ceb1570194fcec8eac71a7ce1678d96c682f2abd65b01afefdb4b',
-                  'cd727db3278763f604dd5b485c388136c639c3a5'),
+ 'openapi.yaml': (535839,
+                  '11015f276ac49f3b2c920c4ab2436a383c550d681c28a2fb5df91c8f64242091',
+                  '7cd8ea4b1280b00bf4f99355c7538e755cff1747'),
  'smidja-native.json': (13825,
                         '035065640fa4946a2e54297b1a22c69ea736827d38765b0cdaa80a28c3058f8b',
                         '6fd7074e23381d8875fc6e0b3aef4df99ab6297d'),
@@ -31,9 +31,9 @@ def test_current_contract_sources_are_exact_and_separate_from_legacy():
     manifest = json.loads((ROOT / "tests/fixtures/contract3-provenance.json").read_text())
     assert manifest["repository"] == "digitalygo/envai-teams"
     assert manifest["source_state"] == "immutable_backend_commit"
-    assert manifest["commit"] == "942e61b745914617d2c146ace2a4b311850729f7"
+    assert manifest["commit"] == "3d0ea93c37c311d37311a352781117978d7c27b7"
     assert manifest["contract_version"] == 3 and manifest["operations"] == 93
-    assert manifest["server_operations"] == 148
+    assert manifest["server_operations"] == 150
     assert len(PINS) == 6
     assert set(manifest["sources"]) == set(PINS)
     for name, (size, digest, blob) in PINS.items():
