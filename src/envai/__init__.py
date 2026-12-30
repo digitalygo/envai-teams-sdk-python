@@ -26,7 +26,7 @@ from .wiki_inbox import (
 )
 from .wiki_webhooks import AsyncWikiWebhookVerifier, WikiWebhookVerifier
 
-__version__ = "1.0.0a11"
+__version__ = "1.0.0"
 __all__ = [
     "EnvaiClient",
     "AsyncEnvaiClient",
