@@ -124,7 +124,7 @@ def annotation(schema, name):
                         if val.get("type") == "string":
                             ann = f"Union[{ann}, None]"
                         args.append("strict=True")
-                    if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta"):
+                    if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta", "password", "csrf_token"):
                         args.append("repr=False")
                     default = (" = Field(" + ", ".join(args) + ")") if args else ""
                     lines.append(f"    {field(key)}: {ann}{default}")
@@ -257,6 +257,75 @@ for path, entry in API["paths"].items():
 
 assert set(ops) == ALLOWED_OPERATIONS, "Reviewed SDK operation missing from canonical source"
 
+# The project-key surface stays frozen at its existing 93 entries. Generate
+# the separate typed credential surfaces from the same immutable server spec.
+HUMAN_GUEST_OPERATIONS = {
+    "getAuthCsrf", "registerUser", "registerFromInvitation", "login", "forgotPassword",
+    "resetPassword", "resolveInvitation", "verifyEmail",
+}
+HUMAN_PAID_STUBS = {"createImageGeneration", "uploadImage"}
+RAW_CALLBACKS = {"handleProviderWebhook", "receiveStripeBillingWebhook", "receiveElevenLabsCallback"}
+SCOPED_MODES = ("human", "public_callback", "internal_service", "billing_service")
+scoped_ops = {}
+server_ids = set()
+for path, entry in API["paths"].items():
+    for method, operation in entry.items():
+        if method not in ("get", "post", "put", "delete", "patch"):
+            continue
+        name = operation["operationId"]
+        server_ids.add(name)
+        security = operation.get("security", API.get("security", []))
+        schemes = {scheme for requirement in security for scheme in requirement}
+        if "session" in schemes or name in HUMAN_GUEST_OPERATIONS:
+            mode = "human"
+        elif not schemes:
+            mode = "public_callback"
+        elif schemes == {"internalServiceBearer"}:
+            mode = "internal_service"
+        elif schemes == {"billingServiceSignature"}:
+            mode = "billing_service"
+        else:
+            assert schemes == {"bearerAuth"} and name in ops, (name, schemes)
+            continue
+        params = []
+        for param in operation.get("parameters", []):
+            if "$ref" in param:
+                param = API["components"]["parameters"][param["$ref"].rsplit("/", 1)[1]]
+            if param["name"] not in ("X-Envai-Contract-Version", "X-Envai-Extensions"):
+                params.append(param)
+        request = operation.get("requestBody", {})
+        content = request.get("content", {})
+        media = next(iter(content), None)
+        req = content.get(media, {}).get("schema")
+        statuses = [int(code) for code in operation["responses"] if str(code).startswith("2")]
+        assert len(statuses) == 1, (name, statuses)
+        response = operation["responses"][str(statuses[0])].get("content", {})
+        res_media = next(iter(response), None)
+        res = response.get(res_media, {}).get("schema")
+        unwrapped = res
+        unwrap = False
+        if res:
+            resolved = resolve(res)
+            if set(resolved.get("properties", {})) == {"data"} and "data" in resolved.get("required", []):
+                unwrapped = resolved["properties"]["data"]
+                unwrap = True
+        response_type = (
+            "None" if not res else "bytes" if res_media != "application/json"
+            else annotation(unwrapped, pascal(name) + "Response")
+        )
+        scoped_ops[name] = dict(
+            method=method.upper(), path=path, params=params, request=req, media=media,
+            request_required=request.get("required", False), response=res,
+            response_type=response_type, unwrap=unwrap, auth=bool(security), security=security,
+            mode=mode, status=statuses[0], guest=name in HUMAN_GUEST_OPERATIONS,
+            paid_stub=name in HUMAN_PAID_STUBS, raw_body=name in RAW_CALLBACKS,
+            root=path.startswith("/.well-known/") or mode == "billing_service",
+        )
+assert set(ops) | set(scoped_ops) == server_ids and len(server_ids) == 150
+assert {mode: sum(op["mode"] == mode for op in scoped_ops.values()) for mode in SCOPED_MODES} == {
+    "human": 100, "public_callback": 9, "internal_service": 2, "billing_service": 4,
+}
+
 # Inline endpoint response models may have been created above.
 models = header + "\n\n" + "\n\n\n".join(MODELS.values()) + "\n\n"
 models += "\n".join(k + " = " + v for k, v in ALIASES.items()) + "\n\n"
@@ -370,8 +439,8 @@ GROUPS = {
 }
 
 
-def method_code(operation, alias, async_, target):
-    op = ops[operation]
+def method_code(operation, alias, async_, target, scoped=False):
+    op = (scoped_ops if scoped else ops)[operation]
     params = ["self"]
     args = []
     query, headers = [], []
@@ -381,7 +450,9 @@ def method_code(operation, alias, async_, target):
             args.append(repr(p["name"]) + ": " + field(p["name"]))
     params.append("*")
     if op["request"]:
-        if op["media"] == "multipart/form-data":
+        if scoped and op["raw_body"]:
+            params.append("body: bytes" + ("" if op["request_required"] else " | None = None"))
+        elif op["media"] == "multipart/form-data":
             params += [
                 "files: dict[str, Any] | list[tuple[str, Any]]",
                 "data: dict[str, Any] | None = None",
@@ -396,6 +467,8 @@ def method_code(operation, alias, async_, target):
             )
     for p in op["params"]:
         if p["in"] != "path":
+            if scoped and op["mode"] == "billing_service" and p["name"].startswith("X-Envai-Billing-"):
+                continue
             name = field(p["name"])
             ann = annotation(p.get("schema", {}), pascal(operation) + pascal(name))
             params.append(name + ": " + ann + ("" if p.get("required") else " | None = None"))
@@ -431,7 +504,7 @@ from . import models
 from ._transport import RequestOptions
 """
 runtime += "\nRESPONSE_TYPES = {\n"
-for typ in sorted({op["response_type"] for op in ops.values()}):
+for typ in sorted({op["response_type"] for op in [*ops.values(), *scoped_ops.values()]}):
     qualified = re.sub(
         r"\b[A-Z][A-Za-z0-9]*\b",
         lambda m: m[0] if m[0] in ("None", "Any", "Literal", "Union") else "models." + m[0],
@@ -454,6 +527,19 @@ for async_ in (False, True):
         runtime += f"\nclass {prefix}{pascal(group)}Service:\n    def __init__(self, client: Any):\n        self._client = client\n\n"
         for alias, operation in aliases.items():
             runtime += method_code(operation, alias, async_, "self._client") + "\n"
+
+scoped_runtime = """# Generated by scripts/generate.py; do not edit by hand.
+from __future__ import annotations
+from typing import Any, Literal, Union
+from . import models
+from ._transport import RequestOptions
+"""
+for async_ in (False, True):
+    for mode in SCOPED_MODES:
+        scoped_runtime += f"\nclass {'Async' if async_ else ''}{pascal(mode)}Operations:\n    _request: Any\n"
+        for name, operation in scoped_ops.items():
+            if operation["mode"] == mode:
+                scoped_runtime += method_code(name, snake(name), async_, "self", scoped=True) + "\n"
 
 event_models = """# Generated by scripts/generate.py; do not edit by hand.
 from __future__ import annotations
@@ -488,6 +574,8 @@ outputs = {
     "event_models.py": event_models,
     "models.py": models,
     "_generated.py": runtime,
+    "_scoped_generated.py": scoped_runtime.rstrip() + "\n",
+    "_contracts/scoped-operations.json": json.dumps(scoped_ops, indent=2) + "\n",
     "_contracts/operations.json": json.dumps(ops, indent=2) + "\n",
     "_contracts/openapi.json": json.dumps(API, indent=2) + "\n",
 }
@@ -501,4 +589,4 @@ for path, text in outputs.items():
             raise SystemExit("generated drift: " + str(p))
     else:
         p.write_text(text)
-print(f"{len(ops)} operations; {len(MODELS)} models; {len(EVENTS['$defs']) - 5} event payloads")
+print(f"{len(ops)} project inventory; {len(server_ids)} full operations; {len(MODELS)} models; {len(EVENTS['$defs']) - 5} event payloads")

@@ -508,3 +508,11 @@ with EnvaiClient(api_key, base_url=base_url) as client:
 - Four server effects are already typed and are not new: `chat.title.updated`, `chat.cron.wakeup`, `billing.limit_reached`, `billing.credit_exhausted`. They are nonterminal; billing notices may have a null `turn_id`. The ATP2 catalog is frozen, and native extensions remain opt-in.
 
 See the [API reference](docs/api-reference.md#project-resources) for signatures and the [inventory](docs/api-inventory.md) for paths.
+
+### Credential scopes
+
+For human sessions, public callbacks, internal-service authentication and
+billing service HMAC, see [Authentication scopes](docs/authentication-scopes.md).
+The scoped sync/async clients are separate from the existing project-key
+client; the pinned 150 operation identities are covered without credential
+fallback or broadening project-key permissions.

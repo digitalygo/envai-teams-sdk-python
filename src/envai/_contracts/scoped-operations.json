@@ -1,0 +1,5509 @@
+{
+  "acknowledgeImageGenerationNotification": {
+    "method": "POST",
+    "path": "/atp/v3/image-generations/notifications",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "healthCheck": {
+    "method": "GET",
+    "path": "/up",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "example": "up"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time",
+              "example": "2026-03-01T12:00:00+00:00"
+            },
+            "app": {
+              "type": "string",
+              "example": "Laravel"
+            },
+            "env": {
+              "type": "string",
+              "example": "local"
+            }
+          }
+        }
+      }
+    },
+    "response_type": "HealthCheckResponse",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getJwks": {
+    "method": "GET",
+    "path": "/.well-known/jwks.json",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/JwksDocument"
+    },
+    "response_type": "JwksDocument",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": true
+  },
+  "createWorkspace": {
+    "method": "POST",
+    "path": "/workspaces",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/WorkspaceCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceResource"
+    },
+    "response_type": "Workspace",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listWorkspaces": {
+    "method": "GET",
+    "path": "/workspaces",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceCollection"
+    },
+    "response_type": "list[Workspace]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getWorkspace": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceResource"
+    },
+    "response_type": "Workspace",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateWorkspace": {
+    "method": "PUT",
+    "path": "/workspaces/{workspace_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/WorkspaceUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceResource"
+    },
+    "response_type": "Workspace",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteWorkspace": {
+    "method": "DELETE",
+    "path": "/workspaces/{workspace_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CleanupResource"
+    },
+    "response_type": "CleanupResult",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createProjectTool": {
+    "method": "POST",
+    "path": "/tools",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProjectToolCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ProjectToolResource"
+    },
+    "response_type": "ProjectTool",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listProjectTools": {
+    "method": "GET",
+    "path": "/tools",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectToolCollection"
+    },
+    "response_type": "list[ProjectTool]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getProjectTool": {
+    "method": "GET",
+    "path": "/tools/{name}",
+    "params": [
+      {
+        "name": "name",
+        "in": "path",
+        "required": true,
+        "description": "Client tool name within the project registry, unique per project",
+        "schema": {
+          "type": "string",
+          "example": "send_email"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectToolResource"
+    },
+    "response_type": "ProjectTool",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateProjectTool": {
+    "method": "PUT",
+    "path": "/tools/{name}",
+    "params": [
+      {
+        "name": "name",
+        "in": "path",
+        "required": true,
+        "description": "Client tool name within the project registry, unique per project",
+        "schema": {
+          "type": "string",
+          "example": "send_email"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProjectToolUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ProjectToolResource"
+    },
+    "response_type": "ProjectTool",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteProjectTool": {
+    "method": "DELETE",
+    "path": "/tools/{name}",
+    "params": [
+      {
+        "name": "name",
+        "in": "path",
+        "required": true,
+        "description": "Client tool name within the project registry, unique per project",
+        "schema": {
+          "type": "string",
+          "example": "send_email"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createChat": {
+    "method": "POST",
+    "path": "/workspaces/{workspace_id}/chats",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ChatCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ChatResource"
+    },
+    "response_type": "Chat",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listChats": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/chats",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ChatCollection"
+    },
+    "response_type": "list[Chat]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getChat": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/chats/{chat_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "chat_id",
+        "in": "path",
+        "required": true,
+        "description": "Chat id `cht_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ChatResource"
+    },
+    "response_type": "Chat",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateChat": {
+    "method": "PUT",
+    "path": "/workspaces/{workspace_id}/chats/{chat_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "chat_id",
+        "in": "path",
+        "required": true,
+        "description": "Chat id `cht_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ChatUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ChatResource"
+    },
+    "response_type": "Chat",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteChat": {
+    "method": "DELETE",
+    "path": "/workspaces/{workspace_id}/chats/{chat_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "chat_id",
+        "in": "path",
+        "required": true,
+        "description": "Chat id `cht_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CleanupResource"
+    },
+    "response_type": "CleanupResult",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listCompletions": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/chats/{chat_id}/completions",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "chat_id",
+        "in": "path",
+        "required": true,
+        "description": "Chat id `cht_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "Filter by completion status",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "running",
+            "succeeded",
+            "failed",
+            "canceled"
+          ]
+        }
+      },
+      {
+        "name": "model_orchestrator",
+        "in": "query",
+        "required": false,
+        "description": "Filter by orchestrator model id",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "name": "started_at[from]",
+        "in": "query",
+        "required": false,
+        "description": "Earliest started_at, inclusive, ISO 8601",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      {
+        "name": "started_at[to]",
+        "in": "query",
+        "required": false,
+        "description": "Latest started_at, inclusive, ISO 8601",
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number. Omitted, invalid or non-positive values resolve to page 1.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 15, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 15
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompletionCollection"
+    },
+    "response_type": "CompletionCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getCompletion": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/chats/{chat_id}/completions/{completion_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "chat_id",
+        "in": "path",
+        "required": true,
+        "description": "Chat id `cht_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "completion_id",
+        "in": "path",
+        "required": true,
+        "description": "Completion id `cmpl_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP][lL]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmpl_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompletionResource"
+    },
+    "response_type": "Completion",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listChatCrons": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/crons",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "origin_chat_id",
+        "in": "query",
+        "required": false,
+        "description": "Only return crons whose origin chat has this id",
+        "schema": {
+          "type": "string",
+          "maxLength": 30
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "Only return crons with this scheduling status",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "active",
+            "completed"
+          ]
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ChatCronCollection"
+    },
+    "response_type": "list[ChatCron]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getChatCron": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/crons/{cron_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "cron_id",
+        "in": "path",
+        "required": true,
+        "description": "Cron id `cron_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][rR][oO][nN]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cron_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ChatCronResource"
+    },
+    "response_type": "ChatCron",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateChatCron": {
+    "method": "PATCH",
+    "path": "/workspaces/{workspace_id}/crons/{cron_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "cron_id",
+        "in": "path",
+        "required": true,
+        "description": "Cron id `cron_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][rR][oO][nN]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cron_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ChatCronUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ChatCronResource"
+    },
+    "response_type": "ChatCron",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteChatCron": {
+    "method": "DELETE",
+    "path": "/workspaces/{workspace_id}/crons/{cron_id}",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "cron_id",
+        "in": "path",
+        "required": true,
+        "description": "Cron id `cron_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][rR][oO][nN]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cron_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "indexWorkspaceFiles": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/files",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "path",
+        "in": "query",
+        "required": true,
+        "description": "Absolute workspace-relative path. The root `/` is allowed for the directory listing only. Must start with a slash and must not contain `..`, backslashes, control characters, duplicate or trailing slashes.\n",
+        "schema": {
+          "type": "string",
+          "maxLength": 1024,
+          "example": "/wiki/guide.md"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceFileResource"
+    },
+    "response_type": "WorkspaceFile",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createWorkspaceFile": {
+    "method": "POST",
+    "path": "/workspaces/{workspace_id}/files",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/WorkspaceFileRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceFileResource"
+    },
+    "response_type": "WorkspaceFile",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateWorkspaceFile": {
+    "method": "PUT",
+    "path": "/workspaces/{workspace_id}/files",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/WorkspaceFileRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/WorkspaceFileResource"
+    },
+    "response_type": "WorkspaceFile",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteWorkspaceFile": {
+    "method": "DELETE",
+    "path": "/workspaces/{workspace_id}/files",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "path",
+        "in": "query",
+        "required": true,
+        "description": "Absolute workspace-relative path. The root `/` is allowed for the directory listing only. Must start with a slash and must not contain `..`, backslashes, control characters, duplicate or trailing slashes.\n",
+        "schema": {
+          "type": "string",
+          "maxLength": 1024,
+          "example": "/wiki/guide.md"
+        }
+      },
+      {
+        "name": "recursive",
+        "in": "query",
+        "required": false,
+        "description": "Whether to delete a directory recursively, default false",
+        "schema": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "downloadWorkspaceFile": {
+    "method": "GET",
+    "path": "/workspaces/{workspace_id}/files/download",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "path",
+        "in": "query",
+        "required": true,
+        "description": "Absolute workspace-relative path. The root `/` is allowed for the directory listing only. Must start with a slash and must not contain `..`, backslashes, control characters, duplicate or trailing slashes.\n",
+        "schema": {
+          "type": "string",
+          "maxLength": 1024,
+          "example": "/wiki/guide.md"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "type": "string",
+      "format": "binary"
+    },
+    "response_type": "bytes",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "convertWorkspaceFileToPdf": {
+    "method": "POST",
+    "path": "/workspaces/{workspace_id}/files/convert-to-pdf",
+    "params": [
+      {
+        "name": "workspace_id",
+        "in": "path",
+        "required": true,
+        "description": "Workspace id `wsp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[wW][sS][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "wsp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ConvertToPdfRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "type": "string",
+      "format": "binary"
+    },
+    "response_type": "bytes",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createAgent": {
+    "method": "POST",
+    "path": "/agents",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/AgentCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AgentResource"
+    },
+    "response_type": "Agent",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listAgents": {
+    "method": "GET",
+    "path": "/agents",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/AgentCollection"
+    },
+    "response_type": "list[Agent]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getAgent": {
+    "method": "GET",
+    "path": "/agents/{agent_id}",
+    "params": [
+      {
+        "name": "agent_id",
+        "in": "path",
+        "required": true,
+        "description": "Agent definition id `agt_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[aA][gG][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "agt_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/AgentResource"
+    },
+    "response_type": "Agent",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateAgent": {
+    "method": "PUT",
+    "path": "/agents/{agent_id}",
+    "params": [
+      {
+        "name": "agent_id",
+        "in": "path",
+        "required": true,
+        "description": "Agent definition id `agt_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[aA][gG][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "agt_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/AgentUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AgentResource"
+    },
+    "response_type": "Agent",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteAgent": {
+    "method": "DELETE",
+    "path": "/agents/{agent_id}",
+    "params": [
+      {
+        "name": "agent_id",
+        "in": "path",
+        "required": true,
+        "description": "Agent definition id `agt_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[aA][gG][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "agt_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createTeam": {
+    "method": "POST",
+    "path": "/teams",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/TeamCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/TeamResource"
+    },
+    "response_type": "Team",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listTeams": {
+    "method": "GET",
+    "path": "/teams",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/TeamCollection"
+    },
+    "response_type": "list[Team]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getTeam": {
+    "method": "GET",
+    "path": "/teams/{team_id}",
+    "params": [
+      {
+        "name": "team_id",
+        "in": "path",
+        "required": true,
+        "description": "Team id `team_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[tT][eE][aA][mM]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "team_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/TeamResource"
+    },
+    "response_type": "Team",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateTeam": {
+    "method": "PUT",
+    "path": "/teams/{team_id}",
+    "params": [
+      {
+        "name": "team_id",
+        "in": "path",
+        "required": true,
+        "description": "Team id `team_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[tT][eE][aA][mM]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "team_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/TeamUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/TeamResource"
+    },
+    "response_type": "Team",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteTeam": {
+    "method": "DELETE",
+    "path": "/teams/{team_id}",
+    "params": [
+      {
+        "name": "team_id",
+        "in": "path",
+        "required": true,
+        "description": "Team id `team_<ulid>`, 31 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[tT][eE][aA][mM]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "team_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listModels": {
+    "method": "GET",
+    "path": "/models",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ModelList"
+    },
+    "response_type": "ModelList",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createApiKey": {
+    "method": "POST",
+    "path": "/api-keys",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ApiKeyCreate"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ApiKeyCreated"
+    },
+    "response_type": "CreateApiKeyResponse",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listApiKeys": {
+    "method": "GET",
+    "path": "/api-keys",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ApiKeyCollection"
+    },
+    "response_type": "list[ApiKey]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteApiKey": {
+    "method": "DELETE",
+    "path": "/api-keys/{key_id}",
+    "params": [
+      {
+        "name": "key_id",
+        "in": "path",
+        "required": true,
+        "description": "Api key id `key_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[kK][eE][yY]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "key_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "testGenerateImage": {
+    "method": "POST",
+    "path": "/tests/images/generate",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/TestImageGenerateRequest"
+    },
+    "media": "multipart/form-data",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/TestImageGenerateResource"
+    },
+    "response_type": "TestGenerateImageResponse",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listImageGenerations": {
+    "method": "GET",
+    "path": "/images/generations",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "submitted",
+            "queued",
+            "processing",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "in_progress",
+            "expired_without_result"
+          ]
+        }
+      },
+      {
+        "name": "model",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "maxLength": 255
+        }
+      },
+      {
+        "name": "created_after",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      {
+        "name": "created_before",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "maxLength": 512
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 20
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ImageGenerationSummaryListResource"
+    },
+    "response_type": "ImageGenerationSummaryListResource",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createImageGeneration": {
+    "method": "POST",
+    "path": "/images/generations",
+    "params": [
+      {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": false,
+        "description": "Optional opaque client idempotency key for image generation `POST`, a non-empty printable ASCII string of at most 255 bytes. The live generation graph stores only the sha256 hash of the header, unique per project; the hash is never returned. A matching payload inside the live graph lifetime replays the original generation with its original origin api key without a new provider dispatch or charge, a different payload answers 409, and the guarantee is bounded to the live graph: at expiry or purge the identifier is forgotten and the same header starts a new operation.\n",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[!-~]+$"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ImageGenerationRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ImageGenerationAcceptedResource"
+    },
+    "response_type": "ImageGenerationAcceptedRecord",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 202,
+    "guest": false,
+    "paid_stub": true,
+    "raw_body": false,
+    "root": false
+  },
+  "getImageGeneration": {
+    "method": "GET",
+    "path": "/images/generations/{record}",
+    "params": [
+      {
+        "name": "record",
+        "in": "path",
+        "required": true,
+        "description": "Image generation request id `igr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[iI][gG][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "igr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "require_encryption",
+        "in": "query",
+        "required": false,
+        "description": "Optional opt-in (`1`) requiring media encryption with a valid generation key and `Cache-Control: private, no-store` response headers.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "1"
+          ]
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ImageGenerationStatusResource"
+    },
+    "response_type": "ImageGenerationStatusRecord",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getImageGenerationHistory": {
+    "method": "GET",
+    "path": "/images/history/{record}",
+    "params": [
+      {
+        "name": "record",
+        "in": "path",
+        "required": true,
+        "description": "Image generation request id `igr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[iI][gG][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "igr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ImageGenerationSummaryResource"
+    },
+    "response_type": "ImageGenerationSummaryRecord",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "uploadImage": {
+    "method": "POST",
+    "path": "/images/uploads",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ImageUploadRequest"
+    },
+    "media": "multipart/form-data",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ImageUploadResource"
+    },
+    "response_type": "ImageUploadRecord",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": true,
+    "raw_body": false,
+    "root": false
+  },
+  "listImageModels": {
+    "method": "GET",
+    "path": "/images/models",
+    "params": [
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ModelCatalogResource"
+    },
+    "response_type": "list[ModelCatalogEntry]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "downloadArtifact": {
+    "method": "GET",
+    "path": "/artifacts/download",
+    "params": [
+      {
+        "name": "generation",
+        "in": "query",
+        "required": true,
+        "description": "Opaque generation id `igr_<ulid>`. The value is covered by the signature.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^igr_[0-9A-Za-z]{26}$",
+          "example": "igr_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        }
+      },
+      {
+        "name": "artifact",
+        "in": "query",
+        "required": true,
+        "description": "Opaque artifact id `art_<ulid>`. The value is covered by the signature.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^art_[0-9A-Za-z]{26}$",
+          "example": "art_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        }
+      },
+      {
+        "name": "expires",
+        "in": "query",
+        "required": false,
+        "description": "Signed URL expiration timestamp, never beyond the generation deadline.\n",
+        "schema": {
+          "type": "integer",
+          "format": "int64",
+          "example": 1786320000
+        }
+      },
+      {
+        "name": "signature",
+        "in": "query",
+        "required": true,
+        "description": "HMAC signature of the relative URL",
+        "schema": {
+          "type": "string",
+          "example": "6f8d2c4a9b1e5f7a3c8d0e2b4a6c8e0f"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "type": "string",
+      "format": "binary"
+    },
+    "response_type": "bytes",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "handleProviderWebhook": {
+    "method": "POST",
+    "path": "/webhooks/providers/{provider}",
+    "params": [
+      {
+        "name": "provider",
+        "in": "path",
+        "required": true,
+        "description": "Provider receiving the webhook",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "replicate",
+            "vertex",
+            "fal",
+            "openai",
+            "black-forest-labs",
+            "recraft",
+            "byteplus"
+          ],
+          "example": "replicate"
+        }
+      },
+      {
+        "name": "callback_token",
+        "in": "query",
+        "required": false,
+        "description": "Optional attempt callback token. When present it must match the callback token of an attempt for the provider, with fallback to provider job id and provider request id lookup.\n",
+        "schema": {
+          "type": "string",
+          "example": "0192f3a4-6b1c-4a3e-8f2d-5c9b1a2d3e4f"
+        }
+      },
+      {
+        "name": "webhook-id",
+        "in": "header",
+        "required": false,
+        "description": "Replicate webhook event id, sent as plain value for signature verification",
+        "schema": {
+          "type": "string",
+          "example": "msg_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "webhook-timestamp",
+        "in": "header",
+        "required": false,
+        "description": "Replicate webhook event timestamp, unix seconds within the tolerance window",
+        "schema": {
+          "type": "string",
+          "example": "1786320000"
+        }
+      },
+      {
+        "name": "webhook-signature",
+        "in": "header",
+        "required": false,
+        "description": "Replicate webhook HMAC signature over `webhook-id.webhook-timestamp.body`",
+        "schema": {
+          "type": "string",
+          "example": "v1,abc123def456ghi789"
+        }
+      },
+      {
+        "name": "X-Fal-Webhook-Request-Id",
+        "in": "header",
+        "required": false,
+        "description": "Fal webhook request id",
+        "schema": {
+          "type": "string",
+          "example": "req_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Fal-Webhook-User-Id",
+        "in": "header",
+        "required": false,
+        "description": "Fal webhook user id",
+        "schema": {
+          "type": "string",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Fal-Webhook-Timestamp",
+        "in": "header",
+        "required": false,
+        "description": "Fal webhook timestamp",
+        "schema": {
+          "type": "string",
+          "example": "1786320000"
+        }
+      },
+      {
+        "name": "X-Fal-Webhook-Signature",
+        "in": "header",
+        "required": false,
+        "description": "Fal webhook signature",
+        "schema": {
+          "type": "string",
+          "example": "abc123def456"
+        }
+      },
+      {
+        "name": "X-BFL-Signature",
+        "in": "header",
+        "required": false,
+        "description": "Black Forest Labs webhook signature",
+        "schema": {
+          "type": "string",
+          "example": "abc123def456"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProviderWebhookPayload"
+    },
+    "media": "application/json",
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/WebhookOk"
+    },
+    "response_type": "WebhookOk",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": true,
+    "root": false
+  },
+  "getWikiWebhookJwks": {
+    "method": "GET",
+    "path": "/.well-known/wiki-webhook-jwks.json",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/JwksDocument"
+    },
+    "response_type": "JwksDocument",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": true
+  },
+  "getAuthCsrf": {
+    "method": "GET",
+    "path": "/auth/csrf",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CsrfResource"
+    },
+    "response_type": "GetAuthCsrfResponse",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 200,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "registerUser": {
+    "method": "POST",
+    "path": "/auth/register",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/RegisterRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 201,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "registerFromInvitation": {
+    "method": "POST",
+    "path": "/auth/register-from-invitation",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/RegisterFromInvitationRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 201,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "login": {
+    "method": "POST",
+    "path": "/auth/login",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/LoginRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 200,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "forgotPassword": {
+    "method": "POST",
+    "path": "/auth/password/forgot",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/ForgotPasswordRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/MessageResource"
+    },
+    "response_type": "ForgotPasswordResponse",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 202,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "resetPassword": {
+    "method": "POST",
+    "path": "/auth/password/reset",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/ResetPasswordRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/MessageResource"
+    },
+    "response_type": "ResetPasswordResponse",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 200,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "logout": {
+    "method": "DELETE",
+    "path": "/auth/session",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getAuthenticatedUser": {
+    "method": "GET",
+    "path": "/auth/me",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "sendEmailVerification": {
+    "method": "POST",
+    "path": "/auth/email/verification-notification",
+    "params": [],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/MessageResource"
+    },
+    "response_type": "SendEmailVerificationResponse",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 202,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "verifyEmail": {
+    "method": "GET",
+    "path": "/auth/email/verify/{id}/{hash}",
+    "params": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "User id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 30,
+          "pattern": "^usr_[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$",
+          "example": "usr_01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        }
+      },
+      {
+        "name": "hash",
+        "in": "path",
+        "required": true,
+        "description": "Lowercase hexadecimal SHA-1 hash of the email address (40 characters), compared with a constant-time equality check",
+        "schema": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 40,
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      {
+        "name": "expires",
+        "in": "query",
+        "required": true,
+        "description": "Unix timestamp at which the signed link expires, generated by the native Laravel signed URL with a 60-minute lifetime. An expired link answers 403.\n",
+        "schema": {
+          "type": "integer",
+          "format": "int64",
+          "example": 1786320000
+        }
+      },
+      {
+        "name": "signature",
+        "in": "query",
+        "required": true,
+        "description": "Lowercase hexadecimal native Laravel SHA-256 signature of the signed URL (64 characters). It covers the URL path and the full query string, including the `expires` value, and a missing or altered signature answers 403.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "example": "6f8d2c4a9b1e5f7a3c8d0e2b4a6c8e0f6f8d2c4a9b1e5f7a3c8d0e2b4a6c8e0f"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/EmailVerificationResource"
+    },
+    "response_type": "VerifyEmailResponse",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 200,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "resolveInvitation": {
+    "method": "POST",
+    "path": "/invitations/resolve",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/ResolveInvitationRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InvitationResolutionResource"
+    },
+    "response_type": "InvitationResolution",
+    "unwrap": true,
+    "auth": false,
+    "security": [],
+    "mode": "human",
+    "status": 200,
+    "guest": true,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "acceptInvitation": {
+    "method": "POST",
+    "path": "/invitations/accept",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/AcceptInvitationRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listCompanies": {
+    "method": "GET",
+    "path": "/companies",
+    "params": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompanyCollection"
+    },
+    "response_type": "CompanyCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createCompany": {
+    "method": "POST",
+    "path": "/companies",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/CompanyCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/CompanyResource"
+    },
+    "response_type": "Company",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getCompany": {
+    "method": "GET",
+    "path": "/companies/{company_id}",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompanyResource"
+    },
+    "response_type": "Company",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateCompany": {
+    "method": "PUT",
+    "path": "/companies/{company_id}",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/CompanyUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/CompanyResource"
+    },
+    "response_type": "Company",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteCompany": {
+    "method": "DELETE",
+    "path": "/companies/{company_id}",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CleanupResource"
+    },
+    "response_type": "CleanupResult",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getCompanyUsage": {
+    "method": "GET",
+    "path": "/companies/{company_id}/usage",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive range start as a UTC calendar date `YYYY-MM-DD`, default 29 days before `to`. A start after the end or a range beyond the maximum window of 90 days is rejected with 422.\n",
+        "schema": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-09-01"
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive range end as a UTC calendar date `YYYY-MM-DD`, default today in UTC.\n",
+        "schema": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-09-30"
+        }
+      },
+      {
+        "name": "api_key_id",
+        "in": "query",
+        "required": false,
+        "description": "Optional scalar api key id `key_<ulid>` filter for events and analytics. Project logs match the turn key and the actor key of an event. The events view rejects it when `api_key_ids[]` is present and view=filters prohibits it. A project key caller cannot filter by a key of another project; an unknown or foreign key answers 404 without existence leak. Revoked and expired project keys remain filterable.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[kK][eE][yY]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "key_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/UsageReportCollection"
+    },
+    "response_type": "UsageReportCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listCompanyMembers": {
+    "method": "GET",
+    "path": "/companies/{company_id}/members",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompanyMemberCollection"
+    },
+    "response_type": "CompanyMemberCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateCompanyMember": {
+    "method": "PUT",
+    "path": "/companies/{company_id}/members/{user_id}",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "description": "Target member user id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[uU][sS][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/CompanyMemberRoleUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/CompanyMemberResource"
+    },
+    "response_type": "CompanyMember",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteCompanyMember": {
+    "method": "DELETE",
+    "path": "/companies/{company_id}/members/{user_id}",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "description": "Target member user id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[uU][sS][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listCompanyInvitations": {
+    "method": "GET",
+    "path": "/companies/{company_id}/invitations",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      },
+      {
+        "name": "exclude_accepted",
+        "in": "query",
+        "required": false,
+        "description": "Boolean flag serialized as the integer `1` (exclude) or `0` (include), default `0`. When `1`, invitations with the `accepted` status are removed before pagination, so `meta.total`, `meta.last_page`, and page contents describe the filtered collection. Other invitation states are unchanged, and any other value is rejected with `422`.\n",
+        "schema": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ],
+          "default": 0
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompanyInvitationCollection"
+    },
+    "response_type": "CompanyInvitationCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "inviteCompanyMember": {
+    "method": "POST",
+    "path": "/companies/{company_id}/invitations",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/CompanyInvitationCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/CompanyInvitationResource"
+    },
+    "response_type": "CompanyInvitation",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteCompanyInvitation": {
+    "method": "DELETE",
+    "path": "/companies/{company_id}/invitations/{invitation_id}",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "invitation_id",
+        "in": "path",
+        "required": true,
+        "description": "Company invitation id `inv_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[iI][nN][vV]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "inv_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "resendCompanyInvitation": {
+    "method": "POST",
+    "path": "/companies/{company_id}/invitations/{invitation_id}/resend",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "invitation_id",
+        "in": "path",
+        "required": true,
+        "description": "Company invitation id `inv_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[iI][nN][vV]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "inv_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CompanyInvitationResource"
+    },
+    "response_type": "CompanyInvitation",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listCompanyProjects": {
+    "method": "GET",
+    "path": "/companies/{company_id}/projects",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectCollection"
+    },
+    "response_type": "ProjectCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createProject": {
+    "method": "POST",
+    "path": "/companies/{company_id}/projects",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProjectCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ProjectResource"
+    },
+    "response_type": "Project",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getCompanyBillingWallet": {
+    "method": "GET",
+    "path": "/companies/{company_id}/billing/wallet",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/BillingWalletResource"
+    },
+    "response_type": "BillingWallet",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listCompanyBillingTransactions": {
+    "method": "GET",
+    "path": "/companies/{company_id}/billing/transactions",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/BillingTransactionCollection"
+    },
+    "response_type": "BillingTransactionCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "quoteCompanyBillingTopup": {
+    "method": "POST",
+    "path": "/companies/{company_id}/billing/top-up-quotes",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/BillingTopupQuoteRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingTopupQuoteResource"
+    },
+    "response_type": "BillingTopupQuote",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createCompanyBillingTopup": {
+    "method": "POST",
+    "path": "/companies/{company_id}/billing/top-ups",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/BillingTopupRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingTopupCheckoutResource"
+    },
+    "response_type": "BillingTopupCheckout",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "setupCompanyBillingPaymentMethod": {
+    "method": "POST",
+    "path": "/companies/{company_id}/billing/payment-methods/setup",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/BillingPaymentMethodSetupRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingPaymentMethodSetupResource"
+    },
+    "response_type": "BillingPaymentMethodSetup",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateCompanyAutoRecharge": {
+    "method": "PUT",
+    "path": "/companies/{company_id}/billing/auto-recharge",
+    "params": [
+      {
+        "name": "company_id",
+        "in": "path",
+        "required": true,
+        "description": "Company id `cmp_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][mM][pP]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cmp_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/BillingAutoRechargeUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingAutoRechargeResource"
+    },
+    "response_type": "BillingAutoRecharge",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "receiveStripeBillingWebhook": {
+    "method": "POST",
+    "path": "/billing/webhooks/stripe",
+    "params": [
+      {
+        "name": "Stripe-Signature",
+        "in": "header",
+        "required": true,
+        "description": "Stripe webhook signature over the raw request body with a bounded timestamp window.",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "request": {
+      "type": "object",
+      "description": "Raw Stripe event; only the verified metadata and object id are retained."
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingWebhookOk"
+    },
+    "response_type": "BillingWebhookOk",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": true,
+    "root": false
+  },
+  "getProjectSpendLimit": {
+    "method": "GET",
+    "path": "/projects/{project_id}/spend-limit",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/BillingSpendLimitResource"
+    },
+    "response_type": "BillingSpendLimit",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateProjectSpendLimit": {
+    "method": "PUT",
+    "path": "/projects/{project_id}/spend-limit",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/BillingSpendLimitUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingSpendLimitResource"
+    },
+    "response_type": "BillingSpendLimit",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getApiKeySpendLimit": {
+    "method": "GET",
+    "path": "/api-keys/{key_id}/spend-limit",
+    "params": [
+      {
+        "name": "key_id",
+        "in": "path",
+        "required": true,
+        "description": "Api key id `key_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[kK][eE][yY]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "key_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": true,
+        "description": "Parent project id `prj_<ulid>` for an API key spend cap; it must match the key project.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/BillingSpendLimitResource"
+    },
+    "response_type": "BillingSpendLimit",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateApiKeySpendLimit": {
+    "method": "PUT",
+    "path": "/api-keys/{key_id}/spend-limit",
+    "params": [
+      {
+        "name": "key_id",
+        "in": "path",
+        "required": true,
+        "description": "Api key id `key_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[kK][eE][yY]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "key_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": true,
+        "description": "Parent project id `prj_<ulid>` for an API key spend cap; it must match the key project.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/BillingSpendLimitUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/BillingSpendLimitResource"
+    },
+    "response_type": "BillingSpendLimit",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getProject": {
+    "method": "GET",
+    "path": "/projects/{project_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectResource"
+    },
+    "response_type": "Project",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateProject": {
+    "method": "PUT",
+    "path": "/projects/{project_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProjectUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ProjectResource"
+    },
+    "response_type": "Project",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteProject": {
+    "method": "DELETE",
+    "path": "/projects/{project_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/CleanupResource"
+    },
+    "response_type": "CleanupResult",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listProjectSkills": {
+    "method": "GET",
+    "path": "/projects/{project_id}/skills",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectSkillCollection"
+    },
+    "response_type": "list[ProjectSkill]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "createProjectSkill": {
+    "method": "POST",
+    "path": "/projects/{project_id}/skills",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProjectSkillCreateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ProjectSkillResource"
+    },
+    "response_type": "ProjectSkill",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 201,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getProjectSkill": {
+    "method": "GET",
+    "path": "/projects/{project_id}/skills/{skill_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "skill_id",
+        "in": "path",
+        "required": true,
+        "description": "Project skill id `psk_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][sS][kK]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "psk_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectSkillResource"
+    },
+    "response_type": "ProjectSkill",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateProjectSkill": {
+    "method": "PUT",
+    "path": "/projects/{project_id}/skills/{skill_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "skill_id",
+        "in": "path",
+        "required": true,
+        "description": "Project skill id `psk_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][sS][kK]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "psk_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/ProjectSkillUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/ProjectSkillResource"
+    },
+    "response_type": "ProjectSkill",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "deleteProjectSkill": {
+    "method": "DELETE",
+    "path": "/projects/{project_id}/skills/{skill_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "skill_id",
+        "in": "path",
+        "required": true,
+        "description": "Project skill id `psk_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][sS][kK]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "psk_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listProjectMembers": {
+    "method": "GET",
+    "path": "/projects/{project_id}/members",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectMemberCollection"
+    },
+    "response_type": "ProjectMemberCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "assignProjectMember": {
+    "method": "PUT",
+    "path": "/projects/{project_id}/members/{user_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "description": "Target member user id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[uU][sS][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/ProjectMemberResource"
+    },
+    "response_type": "ProjectMember",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "unassignProjectMember": {
+    "method": "DELETE",
+    "path": "/projects/{project_id}/members/{user_id}",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "description": "Target member user id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[uU][sS][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": null,
+    "response_type": "None",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 204,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getProjectUsage": {
+    "method": "GET",
+    "path": "/projects/{project_id}/usage",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive range start as a UTC calendar date `YYYY-MM-DD`, default 29 days before `to`. A start after the end or a range beyond the maximum window of 90 days is rejected with 422.\n",
+        "schema": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-09-01"
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive range end as a UTC calendar date `YYYY-MM-DD`, default today in UTC.\n",
+        "schema": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-09-30"
+        }
+      },
+      {
+        "name": "api_key_id",
+        "in": "query",
+        "required": false,
+        "description": "Optional scalar api key id `key_<ulid>` filter for events and analytics. Project logs match the turn key and the actor key of an event. The events view rejects it when `api_key_ids[]` is present and view=filters prohibits it. A project key caller cannot filter by a key of another project; an unknown or foreign key answers 404 without existence leak. Revoked and expired project keys remain filterable.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[kK][eE][yY]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "key_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/UsageReportCollection"
+    },
+    "response_type": "UsageReportCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getProjectLogs": {
+    "method": "GET",
+    "path": "/projects/{project_id}/logs",
+    "params": [
+      {
+        "name": "project_id",
+        "in": "path",
+        "required": true,
+        "description": "Project id `prj_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "X-Envai-Project-Id",
+        "in": "header",
+        "required": false,
+        "description": "Project id `prj_<ulid>` naming the project a human session works on. Mandatory for human callers on root project collections (`/agents`, `/teams`, `/workspaces`, `/tools`, `/api-keys`, project usage and logs); optional on the global model catalog and unnecessary under a path that already names a parent resource of the project. A project api key derives its project from the credential and presents no header: a presented header that differs from the key project is rejected with 403 and a bearer never overrides the project scope. Requests without a resolvable project are rejected with 401 for anonymous callers and 403 when the named project is outside the caller scope.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[pP][rR][jJ]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "prj_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "view",
+        "in": "query",
+        "required": false,
+        "description": "events is the existing paginated log and the default. analytics aggregates all retained matching rows; page, per_page, type and every filter array must be omitted. filters returns the complete distinct event type catalog of the requested window; type, api_key_id, chat_id, page, per_page and every filter array must be omitted.\n",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "events",
+            "analytics",
+            "filters"
+          ],
+          "default": "events"
+        }
+      },
+      {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive range start as a UTC calendar date `YYYY-MM-DD`, default 29 days before `to`. A start after the end or a range beyond the maximum window of 90 days is rejected with 422.\n",
+        "schema": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-09-01"
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "Inclusive range end as a UTC calendar date `YYYY-MM-DD`, default today in UTC.\n",
+        "schema": {
+          "type": "string",
+          "format": "date",
+          "example": "2026-09-30"
+        }
+      },
+      {
+        "name": "api_key_id",
+        "in": "query",
+        "required": false,
+        "description": "Optional scalar api key id `key_<ulid>` filter for events and analytics. Project logs match the turn key and the actor key of an event. The events view rejects it when `api_key_ids[]` is present and view=filters prohibits it. A project key caller cannot filter by a key of another project; an unknown or foreign key answers 404 without existence leak. Revoked and expired project keys remain filterable.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[kK][eE][yY]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "key_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "chat_id",
+        "in": "query",
+        "required": false,
+        "description": "Optional chat id `cht_<ulid>` filter, an additional AND on top of the other event filters. view=filters prohibits it.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[cC][hH][tT]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "cht_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      },
+      {
+        "name": "type",
+        "in": "query",
+        "required": false,
+        "description": "Optional scalar event type filter, for example `agent.tool.request`. The events view rejects it when `types[]` is present; analytics and filters prohibit it.\n",
+        "schema": {
+          "type": "string",
+          "maxLength": 80
+        }
+      },
+      {
+        "name": "types[]",
+        "in": "query",
+        "required": false,
+        "description": "Events-only indexed array of event type filters, serialized in form style as repeated `types[]=value` entries. Accepts 1 to 50 distinct non-empty values of at most 80 characters. Values are ORed inside the array and ANDed with the other dimensions. Scalar `types=value`, associative, empty, duplicate, malformed or oversized arrays answer 422, and combining it with scalar `type` answers 422. Prohibited under view=analytics and view=filters.\n",
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        }
+      },
+      {
+        "name": "workspace_ids[]",
+        "in": "query",
+        "required": false,
+        "description": "Events-only indexed array of workspace filters, serialized in form style as repeated `workspace_ids[]=value` entries. Accepts 1 to 50 distinct non-empty workspace ids of at most 30 characters. Values are ORed inside the array and ANDed with the other dimensions. Every id must identify an active workspace of the project: deleted, unknown or foreign workspaces answer 404 without an existence leak, consistent with workspace deletion and chat access cuts. Scalar, associative, empty, duplicate, malformed or oversized arrays answer 422. Prohibited under view=analytics and view=filters.\n",
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        }
+      },
+      {
+        "name": "api_key_ids[]",
+        "in": "query",
+        "required": false,
+        "description": "Events-only indexed array of api key filters, serialized in form style as repeated `api_key_ids[]=value` entries. Accepts 1 to 50 distinct non-empty key ids of at most 30 characters. Values are ORed inside the array and ANDed with the other dimensions; an event matches when either its turn key or its actor key is included. Active, expired and revoked project keys remain filterable, while unknown or foreign keys answer 404 without an existence leak. Scalar, associative, empty, duplicate, malformed or oversized arrays answer 422, and combining it with scalar `api_key_id` answers 422. Prohibited under view=analytics and view=filters.\n",
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        }
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "oneOf": [
+        {
+          "$ref": "#/components/schemas/ProjectLogCollection"
+        },
+        {
+          "$ref": "#/components/schemas/ProjectActivityAnalyticsResource"
+        },
+        {
+          "$ref": "#/components/schemas/ProjectEventTypeFiltersResource"
+        }
+      ]
+    },
+    "response_type": "Union[ProjectLogCollection, ProjectActivityAnalyticsResource, ProjectEventTypeFiltersResource]",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      },
+      {
+        "bearerAuth": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "listUsers": {
+    "method": "GET",
+    "path": "/users",
+    "params": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "One-based page number, default 1",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      {
+        "name": "per_page",
+        "in": "query",
+        "required": false,
+        "description": "Items per page, default 25, maximum 100",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 25
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserCollection"
+    },
+    "response_type": "AuthUserCollection",
+    "unwrap": false,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "getUser": {
+    "method": "GET",
+    "path": "/users/{user_id}",
+    "params": [
+      {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "description": "Target user id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[uU][sS][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": null,
+    "media": null,
+    "request_required": false,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "updateUserPlatformRole": {
+    "method": "PUT",
+    "path": "/users/{user_id}/platform-role",
+    "params": [
+      {
+        "name": "user_id",
+        "in": "path",
+        "required": true,
+        "description": "Target user id `usr_<ulid>`, 30 characters",
+        "schema": {
+          "type": "string",
+          "pattern": "^[uU][sS][rR]_[0-7][0-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{25}$",
+          "example": "usr_01j5abcdefghjkmnpqrstvwxyz"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/PlatformRoleUpdateRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/AuthUserResource"
+    },
+    "response_type": "AuthUser",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "session": []
+      }
+    ],
+    "mode": "human",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "receiveElevenLabsCallback": {
+    "method": "POST",
+    "path": "/wiki/providers/elevenlabs/callback",
+    "params": [
+      {
+        "name": "ElevenLabs-Signature",
+        "in": "header",
+        "required": true,
+        "description": "HMAC signature header over the raw callback body",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "request": {
+      "type": "string",
+      "format": "binary",
+      "description": "Raw callback payload, bounded by the configured callback size limit"
+    },
+    "media": "application/octet-stream",
+    "request_required": true,
+    "response": {
+      "type": "object",
+      "required": [
+        "accepted",
+        "duplicate"
+      ],
+      "properties": {
+        "accepted": {
+          "type": "boolean",
+          "const": true
+        },
+        "duplicate": {
+          "type": "boolean",
+          "description": "True when the callback was already recorded"
+        }
+      }
+    },
+    "response_type": "ReceiveElevenLabsCallbackResponse",
+    "unwrap": false,
+    "auth": false,
+    "security": [],
+    "mode": "public_callback",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": true,
+    "root": false
+  },
+  "internalWikiDispatch": {
+    "method": "POST",
+    "path": "/internal/wiki/dispatch",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/InternalWikiDispatchRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InternalDispatchResponse"
+    },
+    "response_type": "dict[str, Any]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "internalServiceBearer": []
+      }
+    ],
+    "mode": "internal_service",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "internalChatAttachmentResolve": {
+    "method": "POST",
+    "path": "/internal/chat-attachments/resolve",
+    "params": [],
+    "request": {
+      "$ref": "#/components/schemas/InternalAttachmentResolveRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InternalAttachmentResolveResource"
+    },
+    "response_type": "Union[InternalAttachmentResolveLegacyData, InternalAttachmentOcrPollData]",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "internalServiceBearer": []
+      }
+    ],
+    "mode": "internal_service",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": false
+  },
+  "checkAdmissionBilling": {
+    "method": "POST",
+    "path": "/internal/v1/billing/admissions/check",
+    "params": [
+      {
+        "name": "X-Envai-Billing-Audience",
+        "in": "header",
+        "required": true,
+        "description": "Fixed billing service audience, always `envai-billing`.",
+        "schema": {
+          "type": "string",
+          "const": "envai-billing"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Timestamp",
+        "in": "header",
+        "required": true,
+        "description": "Unix seconds of the signature; the control plane rejects more than 60 seconds of clock skew.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Nonce",
+        "in": "header",
+        "required": true,
+        "description": "32 lowercase hex characters, unique per request and replay protected for 120 seconds.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Signature",
+        "in": "header",
+        "required": true,
+        "description": "Lowercase hex HMAC-SHA256 over the canonical string described by the billing service signature scheme; it covers the exact raw body digest and is never a public project key.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/InternalBillingAdmissionRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InternalBillingAdmissionResource"
+    },
+    "response_type": "CheckAdmissionBillingResponse",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "billingServiceSignature": []
+      }
+    ],
+    "mode": "billing_service",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": true
+  },
+  "reserveBilling": {
+    "method": "POST",
+    "path": "/internal/v1/billing/reservations",
+    "params": [
+      {
+        "name": "X-Envai-Billing-Audience",
+        "in": "header",
+        "required": true,
+        "description": "Fixed billing service audience, always `envai-billing`.",
+        "schema": {
+          "type": "string",
+          "const": "envai-billing"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Timestamp",
+        "in": "header",
+        "required": true,
+        "description": "Unix seconds of the signature; the control plane rejects more than 60 seconds of clock skew.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Nonce",
+        "in": "header",
+        "required": true,
+        "description": "32 lowercase hex characters, unique per request and replay protected for 120 seconds.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Signature",
+        "in": "header",
+        "required": true,
+        "description": "Lowercase hex HMAC-SHA256 over the canonical string described by the billing service signature scheme; it covers the exact raw body digest and is never a public project key.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/InternalBillingReserveRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InternalBillingReservationResource"
+    },
+    "response_type": "InternalBillingReservation",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "billingServiceSignature": []
+      }
+    ],
+    "mode": "billing_service",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": true
+  },
+  "settleBilling": {
+    "method": "POST",
+    "path": "/internal/v1/billing/reservations/{reservation_id}/settle",
+    "params": [
+      {
+        "name": "X-Envai-Billing-Audience",
+        "in": "header",
+        "required": true,
+        "description": "Fixed billing service audience, always `envai-billing`.",
+        "schema": {
+          "type": "string",
+          "const": "envai-billing"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Timestamp",
+        "in": "header",
+        "required": true,
+        "description": "Unix seconds of the signature; the control plane rejects more than 60 seconds of clock skew.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Nonce",
+        "in": "header",
+        "required": true,
+        "description": "32 lowercase hex characters, unique per request and replay protected for 120 seconds.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Signature",
+        "in": "header",
+        "required": true,
+        "description": "Lowercase hex HMAC-SHA256 over the canonical string described by the billing service signature scheme; it covers the exact raw body digest and is never a public project key.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      {
+        "name": "reservation_id",
+        "in": "path",
+        "required": true,
+        "description": "Reservation id `bres_<ulid>` returned by the reserve call.",
+        "schema": {
+          "type": "string",
+          "pattern": "^bres_[0-9A-HJKMNP-TV-Z]{26}$"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/InternalBillingSettleRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InternalBillingSettleResource"
+    },
+    "response_type": "SettleBillingResponse",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "billingServiceSignature": []
+      }
+    ],
+    "mode": "billing_service",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": true
+  },
+  "releaseBilling": {
+    "method": "POST",
+    "path": "/internal/v1/billing/reservations/{reservation_id}/release",
+    "params": [
+      {
+        "name": "X-Envai-Billing-Audience",
+        "in": "header",
+        "required": true,
+        "description": "Fixed billing service audience, always `envai-billing`.",
+        "schema": {
+          "type": "string",
+          "const": "envai-billing"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Timestamp",
+        "in": "header",
+        "required": true,
+        "description": "Unix seconds of the signature; the control plane rejects more than 60 seconds of clock skew.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d{1,12}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Nonce",
+        "in": "header",
+        "required": true,
+        "description": "32 lowercase hex characters, unique per request and replay protected for 120 seconds.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        }
+      },
+      {
+        "name": "X-Envai-Billing-Signature",
+        "in": "header",
+        "required": true,
+        "description": "Lowercase hex HMAC-SHA256 over the canonical string described by the billing service signature scheme; it covers the exact raw body digest and is never a public project key.\n",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      {
+        "name": "reservation_id",
+        "in": "path",
+        "required": true,
+        "description": "Reservation id `bres_<ulid>` returned by the reserve call.",
+        "schema": {
+          "type": "string",
+          "pattern": "^bres_[0-9A-HJKMNP-TV-Z]{26}$"
+        }
+      }
+    ],
+    "request": {
+      "$ref": "#/components/schemas/InternalBillingReleaseRequest"
+    },
+    "media": "application/json",
+    "request_required": true,
+    "response": {
+      "$ref": "#/components/schemas/InternalBillingReleaseResource"
+    },
+    "response_type": "ReleaseBillingResponse",
+    "unwrap": true,
+    "auth": true,
+    "security": [
+      {
+        "billingServiceSignature": []
+      }
+    ],
+    "mode": "billing_service",
+    "status": 200,
+    "guest": false,
+    "paid_stub": false,
+    "raw_body": false,
+    "root": true
+  }
+}

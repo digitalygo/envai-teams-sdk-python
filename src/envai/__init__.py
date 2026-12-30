@@ -6,6 +6,17 @@ from .attachments import AttachmentMode
 from .client import AsyncEnvaiClient, EnvaiClient
 from .errors import CompatibilityError, WebhookStoreError, WebhookVerificationError
 from .events import Event, InnerEvent, TurnResult, UnknownEvent, parse_event
+from .scoped import (
+    AsyncBillingServiceClient,
+    AsyncHumanSessionClient,
+    AsyncInternalServiceClient,
+    AsyncPublicCallbackClient,
+    BillingServiceClient,
+    HmacBillingSigner,
+    HumanSessionClient,
+    InternalServiceClient,
+    PublicCallbackClient,
+)
 from .stream import AsyncEventStream, EventStream
 from .wiki_inbox import (
     PostgresWikiWebhookInbox,
@@ -69,4 +80,13 @@ __all__ += [
     "PostgresWikiWebhookInbox",
     "ReceiptOutcome",
     "WikiOutboxJob",
+]
+
+
+
+__all__ += [
+    "HumanSessionClient", "AsyncHumanSessionClient",
+    "PublicCallbackClient", "AsyncPublicCallbackClient",
+    "InternalServiceClient", "AsyncInternalServiceClient",
+    "BillingServiceClient", "AsyncBillingServiceClient", "HmacBillingSigner",
 ]

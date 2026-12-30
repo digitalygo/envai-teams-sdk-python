@@ -366,7 +366,7 @@ class CsrfResource(Model):
 
 
 class CsrfResourceData(Model):
-    csrf_token: str
+    csrf_token: str = Field(repr=False)
 
 
 class MessageResource(Model):
@@ -379,13 +379,13 @@ class MessageResourceData(Model):
 
 class LoginRequest(Model):
     email: str
-    password: str
+    password: str = Field(repr=False)
 
 
 class RegisterRequest(Model):
     name: str
     email: str
-    password: str
+    password: str = Field(repr=False)
     company_name: str
 
 
@@ -393,7 +393,7 @@ class RegisterFromInvitationRequest(Model):
     token: str = Field(repr=False)
     name: str
     email: str
-    password: str
+    password: str = Field(repr=False)
 
 
 class ForgotPasswordRequest(Model):
@@ -403,7 +403,7 @@ class ForgotPasswordRequest(Model):
 class ResetPasswordRequest(Model):
     token: str = Field(repr=False)
     email: str
-    password: str
+    password: str = Field(repr=False)
 
 
 class ResolveInvitationRequest(Model):
@@ -2719,6 +2719,46 @@ class ListChatAttachmentsResponse(Model):
     attachments: list[ChatAttachment]
 
 
+class GetAuthCsrfResponse(Model):
+    csrf_token: str = Field(repr=False)
+
+
+class ForgotPasswordResponse(Model):
+    message: str
+
+
+class ResetPasswordResponse(Model):
+    message: str
+
+
+class SendEmailVerificationResponse(Model):
+    message: str
+
+
+class VerifyEmailResponse(Model):
+    email_verified: Literal[True]
+
+
+class ReceiveElevenLabsCallbackResponse(Model):
+    accepted: Literal[True]
+    duplicate: bool
+
+
+class CheckAdmissionBillingResponse(Model):
+    allowed: Literal[True]
+
+
+class SettleBillingResponse(Model):
+    reservation_id: str
+    status: Literal['settled', 'unknown']
+    notices: list[InternalBillingNotice]
+
+
+class ReleaseBillingResponse(Model):
+    reservation_id: str
+    status: Literal['released']
+
+
 class CancelDetachedTaskBody(Model):
     subtree: Union[bool, None] = Field(default=None)
 
@@ -3126,6 +3166,15 @@ HealthCheckResponseData.model_rebuild()
 CreateApiKeyResponse.model_rebuild()
 TestGenerateImageResponse.model_rebuild()
 ListChatAttachmentsResponse.model_rebuild()
+GetAuthCsrfResponse.model_rebuild()
+ForgotPasswordResponse.model_rebuild()
+ResetPasswordResponse.model_rebuild()
+SendEmailVerificationResponse.model_rebuild()
+VerifyEmailResponse.model_rebuild()
+ReceiveElevenLabsCallbackResponse.model_rebuild()
+CheckAdmissionBillingResponse.model_rebuild()
+SettleBillingResponse.model_rebuild()
+ReleaseBillingResponse.model_rebuild()
 CancelDetachedTaskBody.model_rebuild()
 WithdrawWikiSourceBody.model_rebuild()
 CreateWikiInboxRunBody.model_rebuild()
