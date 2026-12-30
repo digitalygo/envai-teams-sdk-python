@@ -35,6 +35,7 @@ with EnvaiClient(api_key, base_url="https://your-edge.example") as client:
 ## Rules
 
 - Use an exact, case-sensitive `id` copied from an `llm` entry of `GET /models`. The SDK does not trim, fold case, translate aliases or prefetch the catalog. It keeps no client-side model list and applies no allowlist.
+- `catalog.defaults.orchestrator` and `catalog.defaults.subagent` are required response fields. Each is an exact model ID string or `None` when that platform default is unconfigured. An omitted or malformed role value is a protocol error. This response compatibility does not permit a null `model` in a chat request.
 - `selectable` is guidance only. `selectable=False` is retained as received and the SDK does not block the request; the server decides.
 - The model applies to the root of that one turn. It never changes team, agent, chat or default configuration and is not carried to the next call. Omit `model` to use the normal configured cascade.
 - Leave `model` unset for no selection. The helper default is a sentinel, not `None`. Passing `model=None`, a non-string, an empty or a padded string is never treated as omission or a fallback. The SDK raises `ValidationError` before message submission, so no message POST is sent. Observation and read requests such as opening the event stream can precede validation. On a DTO, `ChatMessageRequest(message="hi")` leaves the field unset and `ChatMessageRequest(message="hi", model=None)` is an explicit null, which is rejected when sent.

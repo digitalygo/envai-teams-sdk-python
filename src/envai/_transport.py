@@ -787,6 +787,19 @@ class TransportBase:
                         if target is not None:
                             target["features"] = normalized
                 validate(schema, value)
+            elif op.get("operation") == "listModels":
+                # The active catalog emits null for an unconfigured platform role.
+                # Allow only explicit null in these two required response fields;
+                # never change the pinned canonical contract or other operations.
+                from ._schema import OPENAPI
+
+                schemas = OPENAPI["components"]["schemas"]
+                schema = copy.deepcopy(schemas["ModelList"])
+                defaults = copy.deepcopy(schemas["ModelDefaults"])
+                for role in ("orchestrator", "subagent"):
+                    defaults["properties"][role]["type"] = ["string", "null"]
+                schema["properties"]["defaults"] = defaults
+                validate(schema, value)
             else:
                 validate(op["response"], value)
         if op.get("operation") in ("getCapabilities", "getCapabilitiesLegacy") and version == 2:

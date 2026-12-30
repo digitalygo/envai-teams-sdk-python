@@ -118,6 +118,12 @@ def annotation(schema, name):
                         args.append("alias=" + repr(key))
                     if name == "ChatMessageRequest" and key in ("model", "anonymize"):
                         args.append("strict=True")
+                    if name == "ModelDefaults" and key in ("orchestrator", "subagent"):
+                        # The live catalog reports explicit null for an unconfigured
+                        # role. Keep both keys required and the pinned mirror intact.
+                        if val.get("type") == "string":
+                            ann = f"Union[{ann}, None]"
+                        args.append("strict=True")
                     if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta"):
                         args.append("repr=False")
                     default = (" = Field(" + ", ".join(args) + ")") if args else ""

@@ -1838,8 +1838,8 @@ class TeamModelEntry(Model):
 
 
 class ModelDefaults(Model):
-    orchestrator: str
-    subagent: str
+    orchestrator: Union[str, None] = Field(strict=True)
+    subagent: Union[str, None] = Field(strict=True)
 
 
 class TestImageGenerateRequest(Model):
