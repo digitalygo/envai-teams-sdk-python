@@ -12,6 +12,8 @@ from typing import Any
 import rfc8785
 import yaml
 
+from ..pii import validate_pii_policy
+
 
 class DefinitionError(ValueError):
     """A local definition or reconciliation policy is invalid."""
@@ -98,6 +100,11 @@ class Manifest:
                     parameters = payload.get("parameters")
                     if not isinstance(parameters, dict) or parameters.get("type") != "object":
                         raise DefinitionError("Tool parameters must be an object schema")
+                    if "pii" in payload:
+                        try:
+                            validate_pii_policy(payload["pii"])
+                        except ValueError as exc:
+                            raise DefinitionError("Invalid tool PII policy") from exc
                     timeout = payload.setdefault("timeout_seconds", 120)
                     if isinstance(timeout, bool) or not isinstance(timeout, int):
                         raise DefinitionError("Tool timeout must be an integer")

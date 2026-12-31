@@ -1,0 +1,709 @@
+{
+  "source_commit": "1f1d2d0fa924d004cc5b439c5f8a3c6f782a1434",
+  "source_sha256": "4c5214057eca84599df624772031ff1deb559d80c3fb9e6c02caba3e5000d077",
+  "base_commit": "3d0ea93c37c311d37311a352781117978d7c27b7",
+  "paths": {
+    "/atp/v3/chats/{chat_id}/protected-context": {
+      "get": {
+        "operationId": "recoverProtectedContext",
+        "summary": "Recover the certified protected conversation context",
+        "description": "Returns a matching terminal turn's protected conversation history, full chat-local dictionary and integrity receipt as a single snapshot. Store the snapshot atomically on the trusted client. The response is private, not cacheable, and must not be sent to a model or logged.",
+        "tags": [
+          "Chat execution"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ChatId"
+          },
+          {
+            "$ref": "#/components/parameters/ContractVersion"
+          },
+          {
+            "name": "turn_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certified protected context and dictionary snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProtectedContextResponse"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "X-Envai-Contract-Version": {
+                "schema": {
+                  "type": "string",
+                  "const": "3"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/UnsupportedContractVersion"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthenticatedError"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFoundError"
+          },
+          "409": {
+            "description": "Requested turn does not have the matching certified terminal context (protected_context_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "426": {
+            "$ref": "#/components/responses/ContractUpgradeRequired"
+          },
+          "503": {
+            "description": "Protected context or dictionary is unavailable (protected_context_unavailable)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemas": {
+    "ProtectedContextMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "content"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "system",
+            "user",
+            "assistant",
+            "tool"
+          ]
+        },
+        "content": {
+          "type": "string"
+        },
+        "compact": {
+          "type": "boolean"
+        },
+        "attachment": {
+          "type": "boolean"
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "arguments"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "string",
+                "description": "JSON-encoded tool arguments as stored in certified context."
+              }
+            }
+          }
+        },
+        "tool_call_id": {
+          "type": "string"
+        }
+      }
+    },
+    "ProtectedContextInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn_id",
+        "messages",
+        "dictionary_revision",
+        "receipt",
+        "dictionary",
+        "source_seq"
+      ],
+      "properties": {
+        "turn_id": {
+          "type": "string",
+          "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+        },
+        "source_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Certified sequence of the terminal event associated with this snapshot."
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8192,
+          "items": {
+            "$ref": "#/components/schemas/ProtectedContextMessage"
+          }
+        },
+        "dictionary_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Opaque scope-bound integrity receipt issued by Envai Teams. Never fabricate or modify."
+        },
+        "dictionary": {
+          "$ref": "#/components/schemas/PIIDictionary",
+          "description": "Exact complete dictionary certified by this receipt; forward unchanged."
+        }
+      }
+    },
+    "ProtectedContextResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "turn_id",
+        "messages",
+        "dictionary_revision",
+        "receipt",
+        "dictionary",
+        "source_seq"
+      ],
+      "properties": {
+        "turn_id": {
+          "type": "string",
+          "pattern": "^cmpl_[0-7][0-9a-hjkmnp-tv-zA-HJ-KMNP-TV-Z]{25}$"
+        },
+        "source_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Certified sequence of the terminal event associated with this snapshot."
+        },
+        "messages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8192,
+          "items": {
+            "$ref": "#/components/schemas/ProtectedContextMessage"
+          }
+        },
+        "dictionary_revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Opaque scope-bound integrity receipt issued by Envai Teams. Never fabricate or modify."
+        },
+        "dictionary": {
+          "$ref": "#/components/schemas/PIIDictionary"
+        }
+      }
+    },
+    "ToolPIIFieldMode": {
+      "type": "string",
+      "enum": [
+        "none",
+        "required",
+        "optional"
+      ],
+      "description": "none never analyzes the field; required always analyzes the field (a tool with required fields fails closed if invoked without a protected turn); optional is analyzed only after an authorized selection for the current request."
+    },
+    "ToolPIIFieldMap": {
+      "type": "object",
+      "description": "JSON Pointer field paths to modes. Array wildcard * selects array elements. Unlisted paths default to none. Paths may have at most 32 segments and 512 UTF-8 bytes; overlapping ancestor/descendant rules are rejected.",
+      "maxProperties": 256,
+      "propertyNames": {
+        "maxLength": 512,
+        "pattern": "^/(?:[^/~]|~[01])+(?:/(?:[^/~]|~[01])+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/components/schemas/ToolPIIFieldMode"
+      }
+    },
+    "ToolPIIPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/components/schemas/ToolPIIFieldMap"
+        },
+        "output": {
+          "$ref": "#/components/schemas/ToolPIIFieldMap"
+        }
+      },
+      "description": "Trusted tool-author policy. Missing or empty policy and unlisted fields default to none. Null is invalid; on update an empty object clears the policy."
+    },
+    "ToolPIISelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 256,
+          "items": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^/(?:[^/~]|~[01])+(?:/(?:[^/~]|~[01])+)*$"
+          }
+        },
+        "output": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 256,
+          "items": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^/(?:[^/~]|~[01])+(?:/(?:[^/~]|~[01])+)*$"
+          }
+        }
+      },
+      "description": "Select declared optional fields for the current turn only; required cannot be disabled."
+    },
+    "ToolOutputRequest": {
+      "type": "object",
+      "description": "Payload to resolve a pending client tool call",
+      "required": [
+        "call_id",
+        "output"
+      ],
+      "properties": {
+        "call_id": {
+          "type": "string",
+          "description": "Id `tc_<ulid>` of the `agent.tool.request` being resolved",
+          "maxLength": 64,
+          "example": "tc_01j5abcdefghjkmnpqrstvwxyz"
+        },
+        "output": {
+          "type": "string",
+          "description": "Client output delivered to the resumed branch. 128 KiB limit enforced by the gateway.",
+          "maxLength": 131072,
+          "example": "{\"order_id\": \"ord_123\", \"total_cents\": 4900}"
+        },
+        "pii_fields": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 256,
+          "items": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^/(?:[^/~]|~[01])+(?:/(?:[^/~]|~[01])+)*$"
+          },
+          "description": "Select optional output paths for this pending call only. Does not disable required paths and is not retained for later calls."
+        },
+        "is_error": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the client tool failed, default false",
+          "example": false
+        }
+      }
+    },
+    "ProjectTool": {
+      "type": "object",
+      "description": "A project-scoped client tool with id `twl_<ulid>`. The `kind` is always `client`. The tool is visible to an agent of the same project only when its `name` is in the agent definition `external_tools_enabled`. Names are unique per project.\n",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "description",
+        "parameters",
+        "pii",
+        "timeout_seconds",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Tool id `twl_<ulid>`, 30 characters",
+          "example": "twl_01j5abcdefghjkmnpqrstvwxyz"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 255,
+          "description": "Tool name, unique per project, matching `^[a-z][a-z0-9_]{0,254}$`. Reserved platform tool names are rejected.\n",
+          "example": "send_email"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "client"
+          ],
+          "description": "Always `client`",
+          "example": "client"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 65535,
+          "description": "Free text description shown to the LLM, null when not set",
+          "example": "Send an email through the client SMTP server"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "JSON Schema describing the tool arguments, shown to the LLM. The root `type` must be `object`.\n",
+          "example": {
+            "type": "object",
+            "properties": {
+              "to": {
+                "type": "string",
+                "description": "Recipient email"
+              }
+            },
+            "required": [
+              "to"
+            ]
+          }
+        },
+        "pii": {
+          "$ref": "#/components/schemas/ToolPIIPolicy"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "default": 120,
+          "minimum": 1,
+          "maximum": 600,
+          "description": "Resolution deadline for `agent.tool.request` of this tool, default 120 seconds, max 600.\n",
+          "example": 120
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "ProjectToolCreateRequest": {
+      "type": "object",
+      "description": "Payload to register a client tool in the project registry. `name` and `parameters` are required; `kind` defaults to `client`; `description` is optional; `timeout_seconds` defaults to 120 (min 1, max 600). `project_id` is prohibited: the owning project comes from the request context.\n",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "parameters"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[a-z][a-z0-9_]{0,254}$",
+          "description": "Tool name, unique per project. Reserved platform tool names, including `set_chat_title`, are rejected.\n",
+          "example": "send_email"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "client"
+          ],
+          "default": "client",
+          "description": "Always `client`",
+          "example": "client"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 65535,
+          "description": "Free text description shown to the LLM",
+          "example": "Send an email through the client SMTP server"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "JSON Schema describing the tool arguments. The root `type` must be `object`.\n",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "type": {
+              "const": "object"
+            }
+          },
+          "example": {
+            "type": "object",
+            "properties": {
+              "to": {
+                "type": "string",
+                "description": "Recipient email"
+              }
+            },
+            "required": [
+              "to"
+            ]
+          }
+        },
+        "pii": {
+          "$ref": "#/components/schemas/ToolPIIPolicy"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "default": 120,
+          "minimum": 1,
+          "maximum": 600,
+          "description": "Resolution deadline in seconds, default 120, max 600",
+          "example": 120
+        }
+      }
+    },
+    "ProjectToolUpdateRequest": {
+      "type": "object",
+      "description": "Payload to update a client tool in the project registry. Only `description`, `parameters` and `timeout_seconds` and `pii` are accepted; `name`, `kind` and `project_id` are prohibited. At least one field is required.\n",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "description"
+          ]
+        },
+        {
+          "required": [
+            "parameters"
+          ]
+        },
+        {
+          "required": [
+            "timeout_seconds"
+          ]
+        },
+        {
+          "required": [
+            "pii"
+          ]
+        }
+      ],
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 65535,
+          "description": "Free text description shown to the LLM"
+        },
+        "parameters": {
+          "type": "object",
+          "description": "JSON Schema describing the tool arguments. The root `type` must be `object`.\n",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": true,
+          "properties": {
+            "type": {
+              "const": "object"
+            }
+          },
+          "example": {
+            "type": "object",
+            "properties": {
+              "to": {
+                "type": "string",
+                "description": "Recipient email"
+              }
+            },
+            "required": [
+              "to"
+            ]
+          }
+        },
+        "pii": {
+          "$ref": "#/components/schemas/ToolPIIPolicy"
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600,
+          "description": "Resolution deadline in seconds, max 600"
+        }
+      }
+    },
+    "ChatMessageRequest": {
+      "type": "object",
+      "description": "User text and IDs of ready native original attachments from this chat, scoped by project. Requires chat_attachments capability and Idempotency-Key when IDs are supplied. When anonymize is absent or false, native originals are delivered to compatible models as private content parts; no conversion, OCR or transcription is requested and no file is silently omitted. When anonymize is true, protected native original attachments are rejected rather than passed through. Optional anonymize is a strict boolean defaulting to false. The protected route accepts up to 8 MiB; the legacy body limit remains unchanged when anonymize is absent or false. Optional `model` is an exact catalog id and never a provider selector.",
+      "required": [
+        "message"
+      ],
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "User message, becomes the turn input",
+          "example": "Summarize the last week of traffic"
+        },
+        "attachment_ids": {
+          "description": "Ordered attachment IDs. The acceptance acknowledgment returns these IDs in the same order.",
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 10,
+          "items": {
+            "type": "string"
+          }
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "pattern": "^[\t-\r    -     　]|[\t-\r    -     　]$"
+          },
+          "description": "Exact case-sensitive nonempty llm catalog id that pins this turn. Omitted keeps the configured or default cascade. No trimming, coercion, normalization, prefix stripping, provider, host or route selection is applied.",
+          "example": "vendor/not-in-client-list"
+        },
+        "strict_model": {
+          "type": "boolean",
+          "default": false,
+          "description": "Requires strict_model capability. True without model requires the explicitly configured root orchestrator model without resolver fallback and returns 422 strict_model_unavailable when missing, unavailable or unverifiable. An explicit model is exact with strict_model omitted, false or true, does not require the configured root and pins the root without fallback. Children keep their existing cascade. The effective flag participates in idempotency; omitted and false are equivalent, and a changed policy returns 409."
+        },
+        "anonymize": {
+          "type": "boolean",
+          "default": false,
+          "description": "Strict opt-in. Non-boolean values are rejected with 422 invalid_anonymize."
+        },
+        "dictionary": {
+          "type": "object",
+          "maxProperties": 10000,
+          "description": "Optional seed overlay of up to 10000 canonical placeholders, with values up to 4096 runes and an aggregate limit of 1048576 runes. Non-empty mappings require anonymize=true.",
+          "propertyNames": {
+            "pattern": "^\\[(AGE|AMOUNT|BUILDINGNUM|CATASTO|CF|CITY|CREDITCARDNUMBER|DATE|DOCID|EMAIL|FULLNAME|GENDER|IBAN|ID_DOC|IPADDR|ORG|PIVA|PROVINCE|STREET|TARGA|TELEPHONENUM|TIME|URL|ZIPCODE)_[1-9][0-9]{0,8}\\]$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "protected_context": {
+          "$ref": "#/components/schemas/ProtectedContextInput",
+          "description": "Previously certified context, including its exact complete dictionary, forwarded unchanged on a protected turn. Requires Idempotency-Key. Only new material is analyzed."
+        },
+        "tool_pii_fields": {
+          "type": "object",
+          "maxProperties": 256,
+          "description": "Optional per-tool selection of declared optional fields for this turn only.",
+          "additionalProperties": {
+            "$ref": "#/components/schemas/ToolPIISelection"
+          }
+        },
+        "resume_after_seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4503599627370495,
+          "description": "Protected-turn client cursor, including any subsequently observed failed-turn events. Cannot precede the certified source_seq. Bound to idempotency; new admitted events advance monotonically from it without replaying prior turns."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "protected_context"
+            ]
+          },
+          "then": {
+            "required": [
+              "anonymize"
+            ],
+            "properties": {
+              "anonymize": {
+                "const": true
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "context_digest"
+                  ]
+                },
+                {
+                  "required": [
+                    "context_summary"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "resume_after_seq"
+            ]
+          },
+          "then": {
+            "required": [
+              "anonymize"
+            ],
+            "properties": {
+              "anonymize": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "tool_pii_fields"
+            ]
+          },
+          "then": {
+            "required": [
+              "anonymize"
+            ],
+            "properties": {
+              "anonymize": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

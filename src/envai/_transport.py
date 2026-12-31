@@ -23,6 +23,7 @@ from .errors import (
     CancelledError,
     CompatibilityError,
     DeadlineExceeded,
+    EnvaiError,
     ProtocolError,
     TransportError,
     UnsupportedOperationError,
@@ -393,7 +394,7 @@ class TransportBase:
         negotiated = self._negotiated(operation)
         if self.contract_version == 2 and (
             op["method"] != "GET"
-            or operation == "recoverChatDictionary"
+            or operation in ("recoverChatDictionary", "recoverProtectedContext")
             or "ChatAttachment" in operation
             or ("Wiki" in operation and operation != "getWikiWebhookJwks")
         ):
@@ -540,13 +541,22 @@ class TransportBase:
                 raise ValidationError("A dictionary requires anonymize=true")
             if sum(len(value) for value in dictionary.values()) > 1_048_576:
                 raise ValidationError("The dictionary seed exceeds the total character limit")
+            if "protected_context" in message_body or "resume_after_seq" in message_body:
+                if not protected:
+                    raise ValidationError("Protected context requires anonymize=true")
+                if "protected_context" in message_body and "resume_after_seq" in message_body and message_body["resume_after_seq"] < message_body["protected_context"]["source_seq"]:
+                    raise ValidationError("Resume cursor precedes protected context")
+                if not headers.get("Idempotency-Key"):
+                    raise ValidationError("Protected context requires Idempotency-Key")
+                op["protected_context"] = True
             op["protected_message"] = protected
             # A protected turn with attachments needs an advertised protected
             # attachment resolver; it is never downgraded to an unprotected send.
             op["protected_attachments"] = bool(protected and attachment_ids)
-        if operation == "recoverChatDictionary":
+        if operation in ("recoverChatDictionary", "recoverProtectedContext"):
             op["requested_turn_id"] = query.get("turn_id")
         op["body"] = kwargs.get("json", {})
+        op["tool_pii_requested"] = any(key in op["body"] for key in ("pii", "pii_fields", "tool_pii_fields")) if isinstance(op["body"], dict) else False
         op["native_tasks"] = self.native_tasks
         from .native_contract import validate_native_request
         validate_native_request(operation, op["body"])
@@ -578,8 +588,12 @@ class TransportBase:
             required += ("strict_model",)
         if op.get("body", {}).get("notify_origin") is False:
             required += ("delegation_notify_origin",)
-        if op.get("protected_message") or operation == "recoverChatDictionary":
+        if op.get("protected_message") or operation in ("recoverChatDictionary", "recoverProtectedContext"):
             required += ("pii_anonymization",)
+        if op.get("protected_context") or operation == "recoverProtectedContext":
+            required += ("protected_client_context_v1",)
+        if op.get("tool_pii_requested"):
+            required += ("tool_pii_policy_v1",)
         for feature in required:
             if feature not in features:
                 raise CompatibilityError("Server does not advertise " + feature)
@@ -604,8 +618,8 @@ class TransportBase:
         if op.get("negotiated_gate"):
             return False
         return (op["method"] != "GET" and cls._negotiated(operation)) or operation in (
-            "getDetachedTask", "recoverChatDictionary"
-        )
+            "getDetachedTask", "recoverChatDictionary", "recoverProtectedContext"
+        ) or bool(op.get("tool_pii_requested"))
 
     @staticmethod
     def _private_send(op: dict[str, Any]) -> bool:
@@ -619,7 +633,7 @@ class TransportBase:
         return bool(
             op.get("protected_message")
             or op.get("upload_mode") == "protected_text"
-            or op.get("operation") == "recoverChatDictionary"
+            or op.get("operation") in ("recoverChatDictionary", "recoverProtectedContext")
         )
 
     @staticmethod
@@ -636,12 +650,31 @@ class TransportBase:
             return TransportError("Protected message capability read failed")
         return CompatibilityError(PROTECTED_CAPABILITY_FAILURE)
 
+    @staticmethod
+    def _protected_context_error_code(op: dict[str, Any], response: httpx.Response) -> str | None:
+        # Only the static recovery condition emitted by this exact endpoint/status
+        # can survive. Never retain the server's message, type, details or headers.
+        expected = None
+        if op.get("operation") == "recoverProtectedContext" and response.status_code in (409, 503):
+            expected = "protected_context_unavailable"
+        elif op.get("operation") == "sendChatMessage" and op.get("protected_context"):
+            expected = {422: "invalid_protected_context", 409: "protected_context_conflict"}.get(response.status_code)
+        if expected is not None and len(response.content) <= 8192:
+            try:
+                payload = strict_json(response.content)
+                envelope = payload.get("error") if isinstance(payload, dict) else None
+                if isinstance(envelope, dict) and envelope.get("code") == expected:
+                    return expected
+            except Exception:
+                pass  # malformed or hostile response remains status-only
+        return None
+
     def _decode_protected_message(self, op: dict[str, Any], response: httpx.Response) -> Any:
         """Decode a protected turn into a fixed, status-only outcome.
 
         The payload is already on the wire, so nothing the server returns may
-        reach the caller: no returned error field, no returned header and no
-        previous exception. The classification comes from the status alone and
+        reach the caller except a static protected-context recovery code: no
+        arbitrary returned error field, header or previous exception. The classification comes from the status alone and
         the acceptance stays as strict as for any other protected turn.
         """
         status = response.status_code
@@ -652,6 +685,8 @@ class TransportBase:
                 if status == 426
                 else status_error(status, message=PROTECTED_MESSAGE_FAILURE)
             )
+            if isinstance(failure, EnvaiError):
+                failure.code = self._protected_context_error_code(op, response)
         else:
             try:
                 return self._decode_response(op, response)
@@ -687,19 +722,15 @@ class TransportBase:
         try:
             if op.get("negotiated_gate") and op.get("operation") == "getDetachedTask":
                 return self._decode_task_snapshot(op, response)
-            if op.get("operation") == "recoverChatDictionary":
-                # A private privacy read fails closed from the HTTP status alone:
-                # no returned field decides the classification and no returned
-                # code, message, details or dictionary payload reaches the caller.
+            if op.get("operation") in ("recoverChatDictionary", "recoverProtectedContext"):
+                # Preserve only fixed, endpoint/status-specific recovery codes;
+                # no returned type, message, details or headers are retained.
                 if not 200 <= response.status_code < 300:
                     if response.status_code == 426:
                         raise CompatibilityError("Dictionary recovery requires contract 3")
-                    # The private error body and no returned header are read here,
-                    # so no returned value, not even its type, can reach the caller.
-                    raise status_error(
-                        response.status_code,
-                        message="Dictionary recovery failed",
-                    )
+                    error = status_error(response.status_code, message="Dictionary recovery failed")
+                    error.code = self._protected_context_error_code(op, response)
+                    raise error
                 if response.status_code != 200 or "no-store" not in {
                     directive.strip().lower()
                     for value in response.headers.get_list("Cache-Control")
@@ -708,7 +739,7 @@ class TransportBase:
                     raise CompatibilityError("Dictionary recovery did not return a no-store response")
             return self._decode_response(op, response)
         except ProtocolError as exc:
-            if op.get("operation") == "recoverChatDictionary":
+            if op.get("operation") in ("recoverChatDictionary", "recoverProtectedContext"):
                 # The previous exception carries the raw private payload, so the
                 # fixed diagnostic is raised outside this handler: neither the
                 # payload nor the previous exception can reach the caller.
@@ -843,10 +874,17 @@ class TransportBase:
                 or value.get("turn_id") != requested_turn
             ):
                 raise CompatibilityError("Dictionary recovery returned a different scope")
+        if op.get("operation") == "recoverProtectedContext" and value.get("turn_id") != op["requested_turn_id"]:
+            raise CompatibilityError("Protected context recovery returned a different turn")
         if op.get("attachment_ids") and value.get("attachment_ids") != op["attachment_ids"]:
             raise ProtocolError("Message acceptance omitted or changed attachment IDs", raw=value)
         if op["unwrap"]:
             value = value["data"]
+        if op.get("operation") in ("createProjectTool", "updateProjectTool") and "pii" in op.get("body", {}):
+            def nonempty_policy(policy):
+                return {k: v for k, v in policy.items() if v}
+            if nonempty_policy(value.get("pii", {})) != nonempty_policy(op["body"]["pii"]):
+                raise CompatibilityError("Tool response did not confirm requested PII policy")
         from .native_contract import validate_native_response
         validate_native_response(op, value)
         from ._generated import RESPONSE_TYPES

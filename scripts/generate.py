@@ -16,6 +16,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "src/envai"
 API = yaml.safe_load((DEST / "_contracts/openapi.yaml").read_text())
+PII_OVERLAY = json.loads((DEST / "_contracts/pii-overlay.json").read_text())
+API["paths"].update(PII_OVERLAY["paths"])
+API["components"]["schemas"].update(PII_OVERLAY["schemas"])
 EVENTS = json.loads((DEST / "_contracts/events.json").read_text())
 SCHEMAS = API["components"]["schemas"]
 NAMES = {key: key for key in SCHEMAS}
@@ -124,7 +127,7 @@ def annotation(schema, name):
                         if val.get("type") == "string":
                             ann = f"Union[{ann}, None]"
                         args.append("strict=True")
-                    if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta", "password", "csrf_token"):
+                    if key in ("token", "signature", "output", "args", "content", "prompt", "dictionary", "dictionary_delta", "receipt", "messages", "protected_context", "arguments", "password", "csrf_token"):
                         args.append("repr=False")
                     default = (" = Field(" + ", ".join(args) + ")") if args else ""
                     lines.append(f"    {field(key)}: {ann}{default}")
@@ -321,7 +324,7 @@ for path, entry in API["paths"].items():
             paid_stub=name in HUMAN_PAID_STUBS, raw_body=name in RAW_CALLBACKS,
             root=path.startswith("/.well-known/") or mode == "billing_service",
         )
-assert set(ops) | set(scoped_ops) == server_ids and len(server_ids) == 150
+assert set(ops) | set(scoped_ops) == server_ids and len(server_ids) == 151
 assert {mode: sum(op["mode"] == mode for op in scoped_ops.values()) for mode in SCOPED_MODES} == {
     "human": 100, "public_callback": 9, "internal_service": 2, "billing_service": 4,
 }
@@ -362,6 +365,7 @@ GROUPS = {
         "delete": "deleteChat",
         "send_message": "sendChatMessage",
         "recover_dictionary": "recoverChatDictionary",
+        "recover_protected_context": "recoverProtectedContext",
         "cancel": "cancelChatTurn",
         "steer": "steerChatTurn",
         "submit_tool_output": "resolveChatTool",

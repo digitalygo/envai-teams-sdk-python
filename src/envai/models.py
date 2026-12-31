@@ -956,7 +956,7 @@ class InternalWikiDispatchRequest(Model):
     workspace_id: str
     actor: InternalWikiDispatchRequestActor
     action: str
-    arguments: Any
+    arguments: Any = Field(repr=False)
 
 
 class InternalWikiDispatchRequestActor(Model):
@@ -1276,6 +1276,9 @@ class ChatMessageRequest(Model):
     strict_model: Union[bool, None] = Field(default=None)
     anonymize: Union[bool, None] = Field(default=None, strict=True)
     dictionary: Union[dict[str, str], None] = Field(default=None, repr=False)
+    protected_context: Union[ProtectedContextInput, None] = Field(default=None, repr=False)
+    tool_pii_fields: Union[dict[str, ToolPIISelection], None] = Field(default=None)
+    resume_after_seq: Union[int, None] = Field(default=None)
 
 
 class ChatMessageAccepted(Model):
@@ -1305,6 +1308,7 @@ class TurnAccepted(Model):
 class ToolOutputRequest(Model):
     call_id: str
     output: str = Field(repr=False)
+    pii_fields: Union[list[str], None] = Field(default=None)
     is_error: Union[bool, None] = Field(default=None)
 
 
@@ -1338,7 +1342,7 @@ class OrchestratorContextItem(Model):
 class OrchestratorContextItemToolCallsItem(Model):
     id: str
     name: str
-    arguments: str
+    arguments: str = Field(repr=False)
 
 
 class RestoreChatRequest(Model):
@@ -1411,6 +1415,7 @@ class ProjectTool(Model):
     kind: Literal['client']
     description: Union[str, None]
     parameters: dict[str, Any]
+    pii: ToolPIIPolicy
     timeout_seconds: int
     created_at: str
     updated_at: str
@@ -1429,6 +1434,7 @@ class ProjectToolCreateRequest(Model):
     kind: Union[Literal['client'], None] = Field(default=None)
     description: Union[Union[str, None], None] = Field(default=None)
     parameters: ProjectToolCreateRequestParameters
+    pii: Union[ToolPIIPolicy, None] = Field(default=None)
     timeout_seconds: Union[int, None] = Field(default=None)
 
 
@@ -1439,6 +1445,7 @@ class ProjectToolCreateRequestParameters(Model):
 class ProjectToolUpdateRequest(Model):
     description: Union[Union[str, None], None] = Field(default=None)
     parameters: Union[ProjectToolUpdateRequestParameters, None] = Field(default=None)
+    pii: Union[ToolPIIPolicy, None] = Field(default=None)
     timeout_seconds: Union[int, None] = Field(default=None)
 
 
@@ -2262,6 +2269,49 @@ class ProjectActivityAnalyticsResource(Model):
     data: ProjectActivityAnalytics
 
 
+class ProtectedContextMessage(Model):
+    role: Literal['system', 'user', 'assistant', 'tool']
+    content: str = Field(repr=False)
+    compact: Union[bool, None] = Field(default=None)
+    attachment: Union[bool, None] = Field(default=None)
+    tool_calls: Union[list[ProtectedContextMessageToolCallsItem], None] = Field(default=None)
+    tool_call_id: Union[str, None] = Field(default=None)
+
+
+class ProtectedContextMessageToolCallsItem(Model):
+    id: str
+    name: str
+    arguments: str = Field(repr=False)
+
+
+class ProtectedContextInput(Model):
+    turn_id: str
+    source_seq: int
+    messages: list[ProtectedContextMessage] = Field(repr=False)
+    dictionary_revision: int
+    receipt: str = Field(repr=False)
+    dictionary: PIIDictionary = Field(repr=False)
+
+
+class ProtectedContextResponse(Model):
+    turn_id: str
+    source_seq: int
+    messages: list[ProtectedContextMessage] = Field(repr=False)
+    dictionary_revision: int
+    receipt: str = Field(repr=False)
+    dictionary: PIIDictionary = Field(repr=False)
+
+
+class ToolPIIPolicy(Model):
+    input: Union[ToolPIIFieldMap, None] = Field(default=None)
+    output: Union[ToolPIIFieldMap, None] = Field(default=None, repr=False)
+
+
+class ToolPIISelection(Model):
+    input: Union[list[str], None] = Field(default=None)
+    output: Union[list[str], None] = Field(default=None, repr=False)
+
+
 class LegacyCompletion(Model):
     id: str
     workspace_id: str
@@ -2792,6 +2842,8 @@ OpenRouterArchitecture = Union[OpenRouterArchitectureValue, None]
 OpenRouterAliasTarget = Union[OpenRouterAliasTargetValue, None]
 ImageGenerationLifecycleStatus = Literal['accepted', 'submitted', 'queued', 'processing', 'succeeded', 'failed', 'cancelled']
 ProviderWebhookPayload = dict[str, Any]
+ToolPIIFieldMode = Literal['none', 'required', 'optional']
+ToolPIIFieldMap = dict[str, ToolPIIFieldMode]
 ATPDictionary = dict[str, str]
 ATPToolkind = Literal['server', 'client', 'knowledge', 'code']
 ATPPing = dict[str, Any]
@@ -3105,6 +3157,12 @@ ProjectActivityAnalyticsFailures.model_rebuild()
 ProjectActivityAnalyticsDurations.model_rebuild()
 ProjectActivityAnalyticsFileReadsItem.model_rebuild()
 ProjectActivityAnalyticsResource.model_rebuild()
+ProtectedContextMessage.model_rebuild()
+ProtectedContextMessageToolCallsItem.model_rebuild()
+ProtectedContextInput.model_rebuild()
+ProtectedContextResponse.model_rebuild()
+ToolPIIPolicy.model_rebuild()
+ToolPIISelection.model_rebuild()
 LegacyCompletion.model_rebuild()
 LegacyCompletionUsage.model_rebuild()
 LegacyCompletionCollection.model_rebuild()

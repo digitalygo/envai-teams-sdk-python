@@ -43,6 +43,7 @@ __all__ = [
     "models",
     "errors",
 ]
+from .pii import PIIMode, PIIToolOutput, ToolPIIPolicy
 from .postgres_tool_state import PostgresToolState
 from .tool_state import MemoryToolState, SQLiteToolState, ToolStateStore
 from .tool_verification import AsyncJwksVerifier, JwksVerifier
@@ -62,6 +63,9 @@ __all__ += [
     "ClientToolRunner",
     "AsyncClientToolRunner",
     "ToolContext",
+    "PIIToolOutput",
+    "PIIMode",
+    "ToolPIIPolicy",
     "PostgresToolState",
     "MemoryToolState",
     "SQLiteToolState",

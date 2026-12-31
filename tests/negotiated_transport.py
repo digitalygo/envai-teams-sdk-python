@@ -20,7 +20,7 @@ CAPABILITIES = {
 ACK = {"X-Envai-Contract-Version": "3"}
 
 
-def negotiated_transport(handler):
+def negotiated_transport(handler, extra_features=()):
     def acknowledge(response, request):
         if 200 <= response.status_code < 300 and "x-envai-contract-version" in request.headers:
             response.headers["X-Envai-Contract-Version"] = request.headers[
@@ -31,7 +31,7 @@ def negotiated_transport(handler):
         return response
 
     def capabilities(request):
-        features = CAPABILITIES["features"]
+        features = [*CAPABILITIES["features"], *extra_features]
         if request.headers.get("X-Envai-Extensions") == "native-tasks-v1":
             features = [*features, "detached_background"]
         return {**CAPABILITIES, "features": features}

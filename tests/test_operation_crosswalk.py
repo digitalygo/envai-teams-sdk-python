@@ -91,7 +91,7 @@ def test_shared_inventory_is_frozen_and_complete():
 
 def test_every_shared_id_matches_the_sdk_inventory():
     operations = shared_inventory()["operations"]
-    assert {entry["id"] for entry in operations} == set(OPERATIONS)
+    assert {entry["id"] for entry in operations} == set(OPERATIONS) - {'recoverProtectedContext'}
     for entry in operations:
         operation = OPERATIONS[entry["id"]]
         assert operation["method"] == entry["method"], entry["id"]
@@ -120,7 +120,7 @@ def test_per_operation_wire_cases_cover_every_non_stream_id():
 
     covered = {name for name, _ in OPS}
     assert covered == set(OPERATIONS) - set(STREAMS)
-    assert len(covered) == 91
+    assert len(covered) == 92
 
 
 @pytest.mark.parametrize("async_", [False, True])

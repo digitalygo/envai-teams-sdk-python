@@ -99,6 +99,8 @@ def test_authenticated_crud_adapter_no_mutation_retry():
         result = remote.create(kind, body) if request.method == "POST" else \
             remote.update(kind, path.rsplit("/", 1)[1], body)
         if kind == "tool":
+            result["pii"] = result.get("pii", {})
+            remote.values[kind][0]["pii"] = result["pii"]
             result["created_at"] = "2026-01-01T00:00:00Z"
             remote.values[kind][0]["created_at"] = result["created_at"]
         return httpx.Response(200 if request.method == "PUT" else 201, json={"data": result})

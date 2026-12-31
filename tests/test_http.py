@@ -156,6 +156,7 @@ def test_full_surface_sync(name, op):
                         "cross_team_delegation", "delegated_job_lifecycle",
                         "phase_classification", "finite_choice_classification",
                         "independent_jobs", "originless_deliveries", "pii_anonymization",
+                        "protected_client_context_v1", "tool_pii_policy_v1",
                     ],
                 },
                 headers={"X-Envai-Contract-Version": "3", "X-Envai-Extensions": request.headers.get("X-Envai-Extensions", "")},
@@ -165,7 +166,7 @@ def test_full_surface_sync(name, op):
                 409, json={"error": {"type": "conflict", "message": "Not implemented"}}
             )
         ack = {"X-Envai-Contract-Version": request.headers.get("X-Envai-Contract-Version", "3"), "X-Envai-Extensions": request.headers.get("X-Envai-Extensions", "")}
-        if name == "recoverChatDictionary":
+        if name in ("recoverChatDictionary", "recoverProtectedContext"):
             ack["Cache-Control"] = "no-store"
         if not op["response"]:
             return httpx.Response(204, headers=ack)
@@ -191,7 +192,7 @@ def test_full_surface_sync(name, op):
                 method(**arguments(op))
         else:
             method(**arguments(op))
-    expected = 2 if (op["method"] != "GET" and EnvaiClient._negotiated(name)) or name in ("getDetachedTask", "recoverChatDictionary") else 1
+    expected = 2 if (op["method"] != "GET" and EnvaiClient._negotiated(name)) or name in ("getDetachedTask", "recoverChatDictionary", "recoverProtectedContext") else 1
     assert len(seen) == expected
     req = seen[-1]
     assert req.method == op["method"]
@@ -223,6 +224,7 @@ async def test_full_surface_async(name, op):
                         "cross_team_delegation", "delegated_job_lifecycle",
                         "phase_classification", "finite_choice_classification",
                         "independent_jobs", "originless_deliveries", "pii_anonymization",
+                        "protected_client_context_v1", "tool_pii_policy_v1",
                     ],
                 },
                 headers={"X-Envai-Contract-Version": "3", "X-Envai-Extensions": request.headers.get("X-Envai-Extensions", "")},
@@ -232,7 +234,7 @@ async def test_full_surface_async(name, op):
                 409, json={"error": {"type": "conflict", "message": "Not implemented"}}
             )
         ack = {"X-Envai-Contract-Version": request.headers.get("X-Envai-Contract-Version", "3"), "X-Envai-Extensions": request.headers.get("X-Envai-Extensions", "")}
-        if name == "recoverChatDictionary":
+        if name in ("recoverChatDictionary", "recoverProtectedContext"):
             ack["Cache-Control"] = "no-store"
         if not op["response"]:
             return httpx.Response(204, headers=ack)
@@ -259,7 +261,7 @@ async def test_full_surface_async(name, op):
 
 def test_operation_inventory_exact():
     shared = json.loads((Path(__file__).parent / "fixtures/operations.json").read_text())
-    assert len(OPERATIONS) == 93
+    assert len(OPERATIONS) == 94
     for op in shared:
         assert OPERATIONS[op["id"].replace("UserTool", "ProjectTool")]["method"] == op["method"]
         assert OPERATIONS[op["id"].replace("UserTool", "ProjectTool")]["path"] == (

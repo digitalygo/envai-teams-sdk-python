@@ -21,6 +21,7 @@ from referencing.jsonschema import DRAFT202012, UnknownDialect, specification_wi
 
 from .errors import CompatibilityError, ProtocolError
 from .events import Event, parse_event
+from .pii import PIIToolOutput, ToolPIIPolicy, selected_fields, validate_pii_policy
 from .tool_state import ToolStateStore
 from .tool_verification import AsyncJwksVerifier, JwksVerifier, normalize_arguments
 
@@ -71,6 +72,7 @@ class LocalTool:
     handler: Callable[[dict[str, Any], ToolContext], Any] = field(repr=False)
     schema: dict[str, Any] = field(repr=False)
     timeout: float = 120
+    pii: ToolPIIPolicy | None = field(default=None, repr=False)
 
 
 class ClientToolRegistry:
@@ -84,6 +86,7 @@ class ClientToolRegistry:
         parameters_schema: dict[str, Any],
         *,
         timeout: float = 120,
+        pii: ToolPIIPolicy | None = None,
     ) -> None:
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,254}", name) or not callable(handler):
             raise ValueError("Invalid tool name or handler")
@@ -95,15 +98,20 @@ class ClientToolRegistry:
         _local_refs(Resource.from_contents(parameters_schema, DRAFT202012))
         if name in self._tools:
             raise ValueError("Tool already registered locally")
-        self._tools[name] = LocalTool(handler, parameters_schema, timeout)
+        if pii is not None:
+            validate_pii_policy(pii)
+        self._tools[name] = LocalTool(handler, parameters_schema, timeout, copy.deepcopy(pii))
 
     def get(self, name: str) -> LocalTool | None:
         tool = self._tools.get(name)
-        return LocalTool(tool.handler, copy.deepcopy(tool.schema), tool.timeout) if tool else None
+        return LocalTool(tool.handler, copy.deepcopy(tool.schema), tool.timeout, copy.deepcopy(tool.pii)) if tool else None
 
 
-def _output(value: Any, error: bool = False) -> dict[str, Any]:
+def _output(value: Any, error: bool = False, policy: ToolPIIPolicy | None = None) -> dict[str, Any]:
     try:
+        fields = selected_fields(value, policy) if isinstance(value, PIIToolOutput) else []
+        if isinstance(value, PIIToolOutput):
+            value = value.value
         text = (
             value
             if isinstance(value, str)
@@ -113,7 +121,7 @@ def _output(value: Any, error: bool = False) -> dict[str, Any]:
             return {"output": '{"error":"empty_tool_output"}', "is_error": True}
         if len(text.encode("utf-8")) > 128 * 1024:
             raise ValueError("Output too large")
-        return {"output": text, "is_error": error}
+        return {"output": text, "is_error": error, **({"pii_fields": fields} if fields else {})}
     except (TypeError, ValueError, UnicodeError):
         return {"output": '{"error":"invalid_tool_output"}', "is_error": True}
 
@@ -351,7 +359,7 @@ class ClientToolRunner(RunnerState):
                         if inspect.iscoroutine(value):
                             value.close()
                         raise TypeError("Async handler registered on sync runner")
-                    result = _output(value)
+                    result = _output(value, policy=tool.pii)
                 except Exception:
                     result = _output({"error": "tool_handler_failed"}, True)
             if context.cancelled.is_set():
@@ -466,7 +474,7 @@ class AsyncClientToolRunner(RunnerState):
                     if not inspect.iscoroutinefunction(tool.handler):
                         raise TypeError("Async runner requires an async handler")
                     async with asyncio.timeout(max(0, context.deadline - time.monotonic())):
-                        result = _output(await tool.handler(event.data.args, context))
+                        result = _output(await tool.handler(event.data.args, context), policy=tool.pii)
                 except asyncio.CancelledError:
                     raise
                 except TimeoutError:

@@ -63,6 +63,7 @@ RESPONSE_TYPES = {
     'ProjectMemberCollection': models.ProjectMemberCollection,
     'ProjectSkill': models.ProjectSkill,
     'ProjectTool': models.ProjectTool,
+    'ProtectedContextResponse': models.ProtectedContextResponse,
     'ReceiveElevenLabsCallbackResponse': models.ReceiveElevenLabsCallbackResponse,
     'ReleaseBillingResponse': models.ReleaseBillingResponse,
     'ResetPasswordResponse': models.ResetPasswordResponse,
@@ -486,6 +487,10 @@ class Operations:
         """getProjectLogs: GET /projects/{project_id}/logs."""
         return self._request('getProjectLogs', path_params={'project_id': project_id}, query={'view': view, 'from': from_, 'to': to, 'api_key_id': api_key_id, 'chat_id': chat_id, 'type': type, 'types[]': types, 'workspace_ids[]': workspace_ids, 'api_key_ids[]': api_key_ids, 'page': page, 'per_page': per_page}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
 
+    def recover_protected_context(self, chat_id: str, *, turn_id: str, request_options: RequestOptions | None = None) -> models.ProtectedContextResponse:
+        """recoverProtectedContext: GET /atp/v3/chats/{chat_id}/protected-context."""
+        return self._request('recoverProtectedContext', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
+
 
 class AttachmentsService:
     def __init__(self, client: Any):
@@ -597,6 +602,10 @@ class ChatsService:
     def recover_dictionary(self, chat_id: str, *, turn_id: str | None = None, request_options: RequestOptions | None = None) -> models.DictionaryRecoveryResponse:
         """recoverChatDictionary: GET /atp/v3/chats/{chat_id}/dictionary."""
         return self._client._request('recoverChatDictionary', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
+
+    def recover_protected_context(self, chat_id: str, *, turn_id: str, request_options: RequestOptions | None = None) -> models.ProtectedContextResponse:
+        """recoverProtectedContext: GET /atp/v3/chats/{chat_id}/protected-context."""
+        return self._client._request('recoverProtectedContext', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
 
     def cancel(self, chat_id: str, *, request_options: RequestOptions | None = None) -> models.TurnAccepted:
         """cancelChatTurn: POST /atp/v3/chats/{chat_id}/cancel."""
@@ -1302,6 +1311,10 @@ class AsyncOperations:
         """getProjectLogs: GET /projects/{project_id}/logs."""
         return await self._request('getProjectLogs', path_params={'project_id': project_id}, query={'view': view, 'from': from_, 'to': to, 'api_key_id': api_key_id, 'chat_id': chat_id, 'type': type, 'types[]': types, 'workspace_ids[]': workspace_ids, 'api_key_ids[]': api_key_ids, 'page': page, 'per_page': per_page}, headers={'X-Envai-Project-Id': x_envai_project_id}, request_options=request_options)
 
+    async def recover_protected_context(self, chat_id: str, *, turn_id: str, request_options: RequestOptions | None = None) -> models.ProtectedContextResponse:
+        """recoverProtectedContext: GET /atp/v3/chats/{chat_id}/protected-context."""
+        return await self._request('recoverProtectedContext', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
+
 
 class AsyncAttachmentsService:
     def __init__(self, client: Any):
@@ -1413,6 +1426,10 @@ class AsyncChatsService:
     async def recover_dictionary(self, chat_id: str, *, turn_id: str | None = None, request_options: RequestOptions | None = None) -> models.DictionaryRecoveryResponse:
         """recoverChatDictionary: GET /atp/v3/chats/{chat_id}/dictionary."""
         return await self._client._request('recoverChatDictionary', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
+
+    async def recover_protected_context(self, chat_id: str, *, turn_id: str, request_options: RequestOptions | None = None) -> models.ProtectedContextResponse:
+        """recoverProtectedContext: GET /atp/v3/chats/{chat_id}/protected-context."""
+        return await self._client._request('recoverProtectedContext', path_params={'chat_id': chat_id}, query={'turn_id': turn_id}, headers={}, request_options=request_options)
 
     async def cancel(self, chat_id: str, *, request_options: RequestOptions | None = None) -> models.TurnAccepted:
         """cancelChatTurn: POST /atp/v3/chats/{chat_id}/cancel."""

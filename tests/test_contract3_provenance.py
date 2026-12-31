@@ -86,3 +86,17 @@ def test_derived_snapshots_and_shared_attachment_fixtures_have_distinct_provenan
                     metadata["repository_path"]
                     == "packages/contracts/fixtures/chat-attachments/" + name
                 )
+
+
+def test_pii_overlay_has_separate_derived_provenance_and_scope():
+    manifest = json.loads((ROOT / "tests/fixtures/contract3-provenance.json").read_text())
+    metadata = manifest["pii_overlay"]
+    raw = (ROOT / metadata["snapshot_path"]).read_bytes()
+    overlay = json.loads(raw)
+    assert hashlib.sha256(raw).hexdigest() == metadata["sha256"]
+    assert overlay["source_commit"] == metadata["source_commit"]
+    assert overlay["source_sha256"] == metadata["source_sha256"]
+    assert overlay["base_commit"] == manifest["commit"]
+    assert set(overlay["paths"]) == {"/atp/v3/chats/{chat_id}/protected-context"}
+    assert manifest["effective_operations"] == 94
+    assert manifest["effective_server_operations"] == 151

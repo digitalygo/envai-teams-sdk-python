@@ -71,6 +71,8 @@ def normalize(kind: str, payload: dict[str, Any], agents: dict[str, str]) -> dic
         value.pop(field, None)
     if value.get("description") is None:
         value.pop("description", None)
+    if kind == "tool" and (value.get("pii") is None or isinstance(value.get("pii"), dict) and not any(value["pii"].values())):
+        value.pop("pii", None)
     if kind == "agent":
         for field in ("model", "tools_enabled", "external_tools_enabled", "permissions", "config"):
             if value.get(field) in (None, [], {}):
@@ -340,6 +342,12 @@ class Definitions:
             states = self.store.resources(self.scope)
             desired = manifest.document[kind + "s"].get(key)
             payload = deepcopy(desired)
+            if kind == "tool" and payload is not None and "pii" not in payload and any(
+                c["path"] == "pii" and c["kind"] == "removed" for c in op["changes"]
+            ):
+                # Omitted ordinary updates preserve the server policy; a managed
+                # removal must send an explicit empty policy.
+                payload["pii"] = {}
             identity = op["remote_name"] if kind == "tool" else op["remote_id"]
             def journal() -> None:
                 previous = self.store.resources(self.scope).get(op["id"], {})

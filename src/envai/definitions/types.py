@@ -1,6 +1,8 @@
 """Typed native manifest builders; plain dictionaries remain accepted."""
 from typing import Any, Literal, NotRequired, TypedDict
 
+from ..pii import ToolPIIPolicy
+
 
 class ToolReference(TypedDict):
     name: str
@@ -12,6 +14,7 @@ class ToolDefinition(TypedDict):
     kind: NotRequired[Literal["client"]]
     description: NotRequired[str | None]
     timeout_seconds: NotRequired[int]
+    pii: NotRequired[ToolPIIPolicy]
 
 
 class AgentDefinition(TypedDict):

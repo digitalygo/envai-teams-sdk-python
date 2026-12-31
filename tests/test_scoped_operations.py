@@ -22,7 +22,7 @@ CLASSES = {
 
 
 def test_exact_operation_inventory():
-    assert len(set(OPERATIONS) | set(SCOPED_OPERATIONS)) == 150
+    assert len(set(OPERATIONS) | set(SCOPED_OPERATIONS)) == 151
     assert {m: sum(op["mode"] == m for op in SCOPED_OPERATIONS.values()) for m in CLASSES} == {
         "human": 100,
         "public_callback": 9,

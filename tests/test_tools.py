@@ -155,18 +155,18 @@ def test_store_claim_atomic_persistent_and_conflict(tmp_path, factory):
         store.close()
 
 
-def setup_sync(tool_event, handler=None, transport=None, schema=None, timeout=120):
+def setup_sync(tool_event, handler=None, transport=None, schema=None, timeout=120, pii=None):
     sent = []
 
     def http(req):
         sent.append(req)
         return httpx.Response(204)
 
-    client = EnvaiClient("x", transport=negotiated_transport(transport or http))
+    client = EnvaiClient("x", transport=negotiated_transport(transport or http, ("tool_pii_policy_v1",) if pii is not None else ()))
     registry = ClientToolRegistry()
     if handler:
         registry.register(
-            tool_event.data.tool_name, handler, schema or {"type": "object"}, timeout=timeout
+            tool_event.data.tool_name, handler, schema or {"type": "object"}, timeout=timeout, pii=pii
         )
     store = MemoryToolState()
     runner = ClientToolRunner(
@@ -308,7 +308,7 @@ def test_sync_deadline_cooperative(tool_event, monkeypatch):
         c.close()
 
 
-async def setup_async(tool_event, handler=None, schema=None, timeout=120, fetch=None, http=None):
+async def setup_async(tool_event, handler=None, schema=None, timeout=120, fetch=None, http=None, pii=None):
     sent = []
 
     async def request(req):
@@ -322,7 +322,7 @@ async def setup_async(tool_event, handler=None, schema=None, timeout=120, fetch=
     registry = ClientToolRegistry()
     if handler:
         registry.register(
-            tool_event.data.tool_name, handler, schema or {"type": "object"}, timeout=timeout
+            tool_event.data.tool_name, handler, schema or {"type": "object"}, timeout=timeout, pii=pii
         )
     store = MemoryToolState()
     r = AsyncClientToolRunner(
@@ -676,3 +676,30 @@ async def test_default_verifier_fetches_public_origin_jwks(tool_event, async_):
     assert requests[0].url.path == "/.well-known/jwks.json"
     assert "authorization" not in requests[0].headers
     assert requests[1].headers["authorization"] == "Bearer secret"
+
+
+def test_signed_pii_optional_only_and_call_scoped(tool_event):
+    from envai import PIIToolOutput
+
+    policy = {"output": {"/response": "optional", "/id": "none"}}
+    _, runner, _, sent = setup_sync(
+        tool_event, lambda *_: PIIToolOutput({"response": "synthetic", "id": 7}, ("/response",)),
+        pii=policy,
+    )
+    runner.consume(tool_event)
+    runner.wait()
+    runner.consume(tool_event)
+    runner.wait()
+    assert len(sent) == 1
+    assert json.loads(sent[0].content)["pii_fields"] == ["/response"]
+    assert json.loads(json.loads(sent[0].content)["output"]) == {"response": "synthetic", "id": 7}
+    runner.close()
+    _, runner, _, sent = setup_sync(
+        tool_event, lambda *_: PIIToolOutput({"id": 7}, ("/id",)), pii=policy,
+    )
+    runner.consume(tool_event)
+    runner.wait()
+    assert json.loads(sent[0].content) == {
+        "call_id": tool_event.data.call_id, "output": '{"error":"invalid_tool_output"}', "is_error": True,
+    }
+    runner.close()

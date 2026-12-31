@@ -221,3 +221,17 @@ def test_compile_yaml_markdown_literal_shapes_and_validation(tmp_path):
     path.write_text('format_version: "1"\nformat_version: "1"')
     with pytest.raises(DefinitionError):
         compile_manifest(path)
+
+
+def test_managed_removal_clears_pii_and_empty_policy_is_stable():
+    source = deepcopy(BASE)
+    source["tools"]["echo"]["pii"] = {"output": {"/response": "required"}}
+    remote, store = Remote(), MemoryStore()
+    service = Definitions(remote, store, "scope")
+    assert service.sync(source)["ready"]
+    del source["tools"]["echo"]["pii"]
+    assert service.sync(source)["ready"]
+    assert remote.calls[-1][2]["pii"] == {}
+    before = len(remote.calls)
+    assert service.sync(source)["ready"]
+    assert len(remote.calls) == before
